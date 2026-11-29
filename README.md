@@ -8,6 +8,7 @@ Central pessoal de ferramentas que roda **só no seu computador** (http://localh
 |---|---|---|
 | 📻 Rádio SDR (genérico) | Espectro + cascata de 24 MHz–1,7 GHz, FM/AM/SSB, decodificadores APRS, DTMF, OOK e pulsos de hora; grava áudio (WAV) e IQ | RTL-SDR (rtl_tcp portátil) |
 | 🛰️ Satélites do tempo | Globo em tempo real com trajetórias, passagens, gravação automática e imagens (Meteor-M LRPT; NOAA APT desligados em 2025) | satellite.js + SatDump portátil |
+| 🌐 OrbitView | Globo com milhares de satélites ao vivo (estações, GPS, Starlink, meteorológicos...): busca, trajetória, cobertura, passagens e quem está acima de você | satellite.js + TLEs do CelesTrak (cache 12 h) |
 | 🎛️ Controles remotos 433 MHz | Pulsos, códigos (EV1527/PT2262…) e sensores reconhecidos pelo rtl_433 (315/433/868/915 MHz) | rtl_433 portátil (opcional) |
 | ✈️ Rádio (FM, aviação…) | FM, aviação AM, marítimo, radioamador, PMR, favoritos; ADS-B 1090 MHz com mapa | — |
 | 📺 TV analógica | Imagem P&B de 525/625 linhas, canais VHF/UHF, foto e vídeo (WebM) | — |

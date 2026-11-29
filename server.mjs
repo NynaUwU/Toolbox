@@ -24,6 +24,7 @@ import * as clock from "./lib/clock.mjs";
 import { attachChat } from "./lib/chat.mjs";
 import { attachBlockverse } from "./lib/blockverse.mjs";
 import * as cities from "./lib/cities.mjs";
+import * as orbits from "./lib/orbits.mjs";
 
 const PORT = Number(process.env.TOOLBOX_PORT) || 3098;
 const HOST = "0.0.0.0"; // aceita conexões da rede local (ver lib/access.mjs)
@@ -204,6 +205,9 @@ app.post("/api/sdr/zadig", access.localOnly, (req, res) => {
 app.post("/api/sdr/demo", access.localOnly, (req, res) => { writeConfig({ sdrDemo: !!req.body?.on }); hub.restartSource(); res.json({ demo: !!req.body?.on }); });
 
 // ---------- Satélites ----------
+// Órbitas de satélites por categoria (OrbitView)
+app.get("/api/orbits/groups", (req, res) => res.json({ groups: orbits.list() }));
+app.get("/api/orbits/group/:id", async (req, res) => { try { res.json(await orbits.group(req.params.id, req.query.refresh === "1")); } catch (e) { res.status(503).json({ error: e.message }); } });
 app.get("/api/sat/info", async (req, res) => { try { res.json(await sats.info()); } catch (e) { res.status(500).json({ error: e.message }); } });
 app.post("/api/sat/tle", async (req, res) => { await sats.getTle(true); res.json(await sats.info()); });
 app.post("/api/sat/observer", (req, res) => { try { res.json(sats.setObserver(req.body || {})); } catch (e) { res.status(400).json({ error: e.message }); } });

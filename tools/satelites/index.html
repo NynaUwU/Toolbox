@@ -31,7 +31,7 @@
       <div class="sunken-panel" style="overflow:auto;max-height:360px">
         <table class="interactive" style="width:100%"><thead><tr><th>Satélite</th><th>Frequência</th><th>Agora</th><th>Próxima passagem</th><th></th></tr></thead><tbody id="sats"></tbody></table>
       </div>
-      <div class="row" style="margin-top:4px"><button id="tleRefresh">Atualizar órbitas (TLE)</button><span id="recState" class="muted"></span></div>
+      <div class="row" style="margin-top:4px"><button id="tleRefresh">Atualizar órbitas (TLE)</button><button id="allSats" title="Abre o OrbitView: milhares de satélites no mesmo globo">🌐 Ver todos os satélites</button><span id="recState" class="muted"></span></div>
       <p class="muted">“Auto” grava sozinho cada passagem acima de 10° e, se o SatDump estiver baixado, gera as imagens no fim (Output\Satélites). Os NOAA de APT foram desligados em 2025; hoje as imagens vêm dos Meteor-M (LRPT).</p>
     </fieldset>
     <fieldset style="margin:0"><legend>📍 Sua localização</legend>
@@ -161,6 +161,7 @@ $("sats").addEventListener("click", async e => {
 });
 $("sats").addEventListener("change", e => { const a = e.target.closest("[data-auto]"); if (a) post("/api/sat/auto", { norad: +a.dataset.auto, on: a.checked }); });
 $("tleRefresh").onclick = () => load(true);
+$("allSats").onclick = () => { try { if (window.top !== window) { window.top.location.hash = "/tools/orbitview/"; return; } } catch {} location.href = "/tools/orbitview/"; };
 $("saveObs").onclick = async () => { const r = await post("/api/sat/observer", { lat: $("lat").value, lon: $("lon").value, alt: $("alt").value }); if (r.error) alert(r.error); load(); };
 $("geo").onclick = () => navigator.geolocation?.getCurrentPosition(p => { $("lat").value = p.coords.latitude.toFixed(4); $("lon").value = p.coords.longitude.toFixed(4); $("alt").value = Math.round(p.coords.altitude || 0); $("saveObs").click(); },
   () => alert("O navegador não liberou a localização (só funciona no próprio PC ou em HTTPS). Digite as coordenadas."));

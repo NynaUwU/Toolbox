@@ -54,8 +54,8 @@ export class Globe {
     return [dec * R2D, ((ra - gmst + 540) % 360) - 180];
   }
 
-  nightLayer(W, H, R, sl, so) {
-    const key = [W, H, R.toFixed(1), this.lat.toFixed(2), this.lon.toFixed(2), Math.floor(Date.now() / 60000)].join();
+  nightLayer(W, H, R, sl, so, now = new Date()) {
+    const key = [W, H, R.toFixed(1), this.lat.toFixed(2), this.lon.toFixed(2), Math.floor(+now / 60000)].join();
     if (this._nightKey === key) return this._night;
     const cv = this._night || document.createElement("canvas"); cv.width = W; cv.height = H;
     const g = cv.getContext("2d"); g.clearRect(0, 0, W, H); g.fillStyle = "rgba(0,0,0,0.62)";
@@ -77,8 +77,8 @@ export class Globe {
     g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.clip();
     g.fillStyle = "#0c1a24"; g.fillRect(0, 0, W, H); // lado do dia
     // noite: blocos de 6 px pela projeção inversa (recalcula só quando gira, aproxima ou muda o minuto)
-    const [sl, so] = Globe.subsolar(new Date());
-    g.drawImage(this.nightLayer(W, H, R, sl, so), 0, 0);
+    const now = this.time || new Date(), [sl, so] = Globe.subsolar(now); // this.time permite simular outro horário
+    g.drawImage(this.nightLayer(W, H, R, sl, so, now), 0, 0);
     // grade: paralelos (magenta) e meridianos (verde) pontilhados
     g.lineWidth = 1; g.setLineDash([1, 3]);
     for (let la = -75; la <= 75; la += 15) if (la) { g.strokeStyle = "rgba(200,60,200,0.55)"; this.path(g, Array.from({ length: 145 }, (_, i) => [la, -180 + i * 2.5])); }

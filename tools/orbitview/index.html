@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OrbitView</title>
+<link rel="stylesheet" href="/vendor/98/98.css"><link rel="stylesheet" href="/assets/tool98.css"><script src="/assets/remote.js"></script>
+<script src="/vendor/satellite.js"></script><script src="/vendor/topojson.js"></script>
+<style>
+  .top { display: grid; grid-template-columns: minmax(320px, 1fr) 340px; gap: 8px; align-items: start; }
+  @media (max-width: 900px) { .top { grid-template-columns: 1fr; } }
+  #wrap { position: relative; }
+  #globe { width: 100%; aspect-ratio: 1; max-height: calc(100vh - 150px); display: block; background: #000; cursor: grab; touch-action: none; margin: 0 auto; }
+  #tip { position: absolute; pointer-events: none; background: #ffffe1; border: 1px solid #000; padding: 1px 5px; font-size: 11px; display: none; white-space: nowrap; }
+  .side { display: flex; flex-direction: column; gap: 6px; }
+  .side fieldset { margin: 0; }
+  #groups { display: flex; flex-direction: column; gap: 1px; max-height: 230px; overflow-y: auto; }
+  #groups .field-row { margin: 0; }
+  #groups b.sw { display: inline-block; width: 10px; height: 10px; border: 1px solid #000; margin-right: 4px; vertical-align: -1px; }
+  #groups .n { color: #808080; margin-left: auto; padding-left: 6px; }
+  #groups label { display: flex; width: 100%; }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 1px 8px; }
+  .kv b { font-weight: bold; }
+  #above td, #above th { white-space: nowrap; padding: 1px 4px; }
+  #above tr { cursor: default; }
+  .passes { font-family: "Courier New", monospace; font-size: 11px; margin: 4px 0 0; }
+  .timebar { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin-top: 4px; }
+  .timebar button.on { box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px grey; font-weight: bold; }
+  #clock { font-family: "Courier New", monospace; margin-left: 6px; }
+</style>
+</head><body class="stack">
+<div class="top">
+  <fieldset style="margin:0"><legend>🌐 OrbitView — satélites ao vivo <span class="muted" id="count"></span></legend>
+    <div id="wrap"><canvas id="globe" width="700" height="700"></canvas><div id="tip"></div></div>
+    <div class="row" style="margin-top:4px">
+      <label>Seguir <select id="follow"><option value="obs">Minha localização</option><option value="sel">Satélite selecionado</option><option value="free">Livre</option></select></label>
+      <button id="zin">+</button><button id="zout">−</button>
+      <label class="field-row" style="margin:0"><input type="checkbox" id="labels"><label for="labels">Nomes de todos</label></label>
+      <label class="field-row" style="margin:0"><input type="checkbox" id="foot" checked><label for="foot">Área de cobertura</label></label>
+      <span class="muted">Clique num ponto para ver o satélite · arraste para girar · roda do mouse aproxima</span>
+    </div>
+    <div class="timebar">
+      <span>Tempo:</span>
+      <button data-sp="-60" title="Voltar no tempo (60×)">&lt;&lt; Voltar</button>
+      <button data-sp="0" title="Congelar o tempo">Pausar</button>
+      <button data-sp="1" class="on">1×</button><button data-sp="10">10×</button><button data-sp="60">60×</button><button data-sp="300">300×</button>
+      <button id="now">Agora</button>
+      <span id="clock"></span>
+    </div>
+  </fieldset>
+  <div class="side">
+    <fieldset><legend>🗂️ Categorias</legend>
+      <div id="groups"></div>
+      <div class="row" style="margin-top:4px"><button id="refresh">Atualizar órbitas</button><span class="muted" id="gstate"></span></div>
+    </fieldset>
+    <fieldset><legend>🔎 Buscar</legend>
+      <div class="row"><input id="q" list="names" placeholder="nome ou número NORAD (ex.: ISS, 25544, HUBBLE)" style="flex:1"><datalist id="names"></datalist><button id="go">Ir</button></div>
+    </fieldset>
+    <fieldset id="selBox"><legend>🛰️ Satélite selecionado</legend><div id="sel"><span class="muted">Clique num satélite no globo, na lista ou use a busca.</span></div></fieldset>
+    <fieldset><legend>📍 Acima de você agora <span class="muted" id="obsTxt"></span></legend>
+      <div class="sunken-panel" style="max-height:220px;overflow:auto"><table class="interactive" style="width:100%"><thead><tr><th>Satélite</th><th>Elev.</th><th>Az.</th><th>Altitude</th></tr></thead><tbody id="above"></tbody></table></div>
+      <p class="muted" style="margin:4px 0 0">A sua localização é a mesma da ferramenta “Satélites do tempo”.</p>
+    </fieldset>
+  </div>
+</div>
+
+<script type="module">
+import { Globe, dms } from "/assets/globe.js";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const RE = 6378.137, MU = 398600.4418, D2R = Math.PI / 180, R2D = 180 / Math.PI;
+const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+
+// ---------- estado ----------
+let GROUPS = [], obs = { lat: -23.55, lon: -46.63, alt: 760 };
+const loaded = new Map();  // grupo → lista de satélites
+let sats = [];             // todos os carregados, sem repetição (por NORAD)
+let sel = null, speed = 1, simOffset = 0, simBase = Date.now(), realBase = performance.now();
+const enabled = new Set(store.get("ov-groups", null) || []);
+const simNow = () => new Date(simBase + (performance.now() - realBase) * speed + simOffset);
+function setSpeed(v) { simBase = +simNow(); realBase = performance.now(); simOffset = 0; speed = v; document.querySelectorAll("[data-sp]").forEach(b => b.classList.toggle("on", +b.dataset.sp === v)); }
+
+// ---------- globo ----------
+const cv = $("globe"), globe = new Globe(cv, { zoom: 1 });
+globe.setLand(topojson.feature(await (await fetch("/assets/geo/land-110m.json")).json(), "land"));
+function fit() { const w = Math.round(cv.clientWidth), h = Math.round(cv.clientHeight); if (w && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; } }
+new ResizeObserver(() => { fit(); globe.draw(); }).observe(cv);
+
+// ---------- SGP4 ----------
+function satInfo(s, date) {
+  const pv = satellite.propagate(s.rec, date); if (!pv || !pv.position || isNaN(pv.position.x)) return null;
+  const gmst = satellite.gstime(date), gd = satellite.eciToGeodetic(pv.position, gmst);
+  return { lat: satellite.degreesLat(gd.latitude), lon: satellite.degreesLong(gd.longitude), h: gd.height, eci: pv.position, vel: pv.velocity, gmst };
+}
+function look(p) {
+  const la = satellite.ecfToLookAngles({ latitude: obs.lat * D2R, longitude: obs.lon * D2R, height: obs.alt / 1000 }, satellite.eciToEcf(p.eci, p.gmst));
+  return { el: la.elevation * R2D, az: (la.azimuth * R2D + 360) % 360, range: la.rangeSat };
+}
+/** Direção do Sol (ECI, aproximada) para saber se o satélite está iluminado. */
+function sunEci(date) {
+  const d = (date - Date.UTC(2000, 0, 1, 12)) / 864e5, g = (357.529 + 0.98560028 * d) * D2R, q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * D2R, e = (23.439 - 0.00000036 * d) * D2R;
+  return [Math.cos(L), Math.cos(e) * Math.sin(L), Math.sin(e) * Math.sin(L)];
+}
+function sunlit(p, date) {
+  const s = sunEci(date), r = [p.eci.x, p.eci.y, p.eci.z], dot = r[0] * s[0] + r[1] * s[1] + r[2] * s[2];
+  if (dot > 0) return true;
+  const perp = Math.hypot(r[0] - dot * s[0], r[1] - dot * s[1], r[2] - dot * s[2]);
+  return perp > RE;
+}
+function sunElevAtObs(date) { const [sl, so] = Globe.subsolar(date), a = Math.sin(sl * D2R) * Math.sin(obs.lat * D2R) + Math.cos(sl * D2R) * Math.cos(obs.lat * D2R) * Math.cos((so - obs.lon) * D2R); return Math.asin(a) * R2D; }
+function elements(s) {
+  const l2 = s.l2, inc = +l2.slice(8, 16), ecc = +("0." + l2.slice(26, 33).trim()), n = +l2.slice(52, 63);
+  const nrad = n * 2 * Math.PI / 86400, a = Math.cbrt(MU / (nrad * nrad));
+  return { inc, ecc, period: 1440 / n, apo: a * (1 + ecc) - RE, peri: a * (1 - ecc) - RE };
+}
+function passes(s, from, hours = 24) {
+  const out = []; let cur = null, prev = null;
+  for (let t = +from; t < +from + hours * 3600e3; t += 30000) {
+    const p = satInfo(s, new Date(t)); if (!p) break;
+    const el = look(p).el;
+    if (el > 0 && prev !== null && prev <= 0) cur = { aos: t, max: el };
+    if (cur) { if (el > cur.max) cur.max = el; if (el <= 0) { cur.los = t; out.push(cur); cur = null; if (out.length >= 5) break; } }
+    prev = el;
+  }
+  return out;
+}
+
+// ---------- carregar categorias ----------
+async function loadGroups() {
+  const r = await (await fetch("/api/orbits/groups")).json(); GROUPS = r.groups;
+  if (!store.get("ov-groups", null)) for (const g of GROUPS) if (g.on) enabled.add(g.id);
+  $("groups").innerHTML = GROUPS.map(g => `<div class="field-row"><input type="checkbox" id="g_${g.id}" data-g="${g.id}" ${enabled.has(g.id) ? "checked" : ""}><label for="g_${g.id}"><b class="sw" style="background:${g.color}"></b>${esc(g.name)}<span class="n" id="n_${g.id}">${g.count || ""}</span></label></div>`).join("");
+  await Promise.all([...enabled].map(id => loadGroup(id)));
+}
+async function loadGroup(id, refresh = false) {
+  const g = GROUPS.find(x => x.id === id); if (!g) return;
+  $("gstate").textContent = `baixando ${g.name}…`;
+  try {
+    const r = await fetch(`/api/orbits/group/${id}${refresh ? "?refresh=1" : ""}`), d = await r.json();
+    if (d.error && !d.sats) throw new Error(d.error);
+    loaded.set(id, d.sats.map(([name, l1, l2]) => { try { return { name, l1, l2, norad: +l1.slice(2, 7), intl: l1.slice(9, 17).trim(), rec: satellite.twoline2satrec(l1, l2), color: g.color, group: id }; } catch { return null; } }).filter(Boolean));
+    $(`n_${id}`).textContent = d.sats.length;
+    $("gstate").textContent = d.stale ? `usando órbitas antigas (${d.error})` : `órbitas de ${new Date(d.fetched).toLocaleString("pt-BR")}`;
+  } catch (e) { $("gstate").textContent = e.message; loaded.delete(id); }
+  rebuild();
+}
+function rebuild() {
+  const seen = new Set(); sats = [];
+  for (const g of GROUPS) if (enabled.has(g.id)) for (const s of loaded.get(g.id) || []) if (!seen.has(s.norad)) { seen.add(s.norad); sats.push(s); }
+  $("names").innerHTML = sats.slice(0, 3000).map(s => `<option value="${esc(s.name)}">`).join("");
+  $("count").textContent = `· ${sats.length} satélites`;
+  if (sel && !sats.includes(sel)) sel = sats.find(s => s.norad === sel.norad) || sel;
+  tick(true);
+}
+$("groups").addEventListener("change", e => { const id = e.target.dataset.g; if (!id) return; e.target.checked ? enabled.add(id) : enabled.delete(id); store.set("ov-groups", [...enabled]); e.target.checked && !loaded.has(id) ? loadGroup(id) : rebuild(); });
+$("refresh").onclick = () => Promise.all([...enabled].map(id => loadGroup(id, true)));
+
+// ---------- posições e desenho ----------
+let pos = [], screen = [], track = null, lastTrack = 0;
+function tick(force) {
+  const now = simNow();
+  pos = sats.map(s => satInfo(s, now));
+  if (sel && (force || Math.abs(+now - lastTrack) > 60000)) {
+    const e = elements(sel), per = Math.min(e.period, 1440) * 60000, past = [], next = [];
+    for (let t = -per / 2; t <= per; t += per / 200) { const p = satInfo(sel, new Date(+now + t)); if (p) (t < 0 ? past : next).push([p.lat, p.lon]); }
+    track = { past, next }; lastTrack = +now;
+  }
+  if ($("follow").value === "obs") { globe.lat = obs.lat; globe.lon = obs.lon; }
+  if ($("follow").value === "sel" && sel) { const p = satInfo(sel, now); if (p) { globe.lat = Math.max(-80, Math.min(80, p.lat)); globe.lon = p.lon; } }
+  globe.time = now; globe.draw();
+}
+globe.onDraw = (g, gl) => {
+  const showNames = $("labels").checked; screen = [];
+  // trajetória e área do selecionado
+  if (sel && track) {
+    g.strokeStyle = sel.color; g.lineWidth = 1.6; g.setLineDash([2, 4]); gl.path(g, track.past); g.setLineDash([]); gl.path(g, track.next);
+  }
+  let labels = 0;
+  for (let i = 0; i < sats.length; i++) {
+    const s = sats[i], p = pos[i]; if (!p) continue;
+    const [x, y, v] = gl.proj(p.lat, p.lon); if (!v) continue;
+    screen.push([x, y, i]);
+    const big = s === sel || s.group === "stations";
+    g.fillStyle = s.color;
+    if (big) { g.beginPath(); g.arc(x, y, s === sel ? 5 : 4, 0, 7); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1; g.stroke(); }
+    else g.fillRect(x - 1.5, y - 1.5, 3, 3);
+    if ((big || (showNames && labels < 250)) && s !== sel) { labels++; g.font = big ? "bold 11px Tahoma" : "10px Tahoma"; g.fillText(s.name, x + 6, y - 4); }
+  }
+  if (sel) {
+    const p = satInfo(sel, globe.time); if (p) {
+      if ($("foot").checked) { const foot = Math.acos(RE / (RE + p.h)) * R2D; g.strokeStyle = sel.color + "aa"; g.lineWidth = 1; gl.path(g, Globe.circle(p.lat, p.lon, foot)); }
+      const [x, y, v] = gl.proj(p.lat, p.lon);
+      if (v) { g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 9, 0, 7); g.stroke(); g.fillStyle = sel.color; g.font = "bold 13px Tahoma"; g.fillText(sel.name, x + 11, y - 7); g.font = "11px Tahoma"; g.fillStyle = "#ccc"; g.fillText(`${Math.round(p.h)} km`, x + 11, y + 7); }
+      const la = look(p), [ox, oy, ov] = gl.proj(obs.lat, obs.lon);
+      if (la.el > 0 && v && ov) { g.strokeStyle = "#0ff"; g.lineWidth = 1; g.beginPath(); g.moveTo(ox, oy); g.lineTo(x, y); g.stroke(); }
+    }
+  }
+  // observador
+  const [ox, oy, ov] = gl.proj(obs.lat, obs.lon);
+  if (ov) { g.strokeStyle = "#f33"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(ox - 6, oy - 6); g.lineTo(ox + 6, oy + 6); g.moveTo(ox + 6, oy - 6); g.lineTo(ox - 6, oy + 6); g.stroke(); g.fillStyle = "#f66"; g.font = "bold 11px Tahoma"; g.fillText("Você", ox + 8, oy + 12); }
+};
+globe.onOverlay = (g, gl) => {
+  const W = gl.c.width, H = gl.c.height, now = globe.time || new Date();
+  g.fillStyle = "#ff0"; g.font = "bold 13px Tahoma"; g.textAlign = "center"; g.fillText("N", W / 2, 12); g.textAlign = "left";
+  g.fillStyle = "#ddd"; g.font = "12px 'Courier New', monospace";
+  const txt = `${now.toUTCString().replace("GMT", "UTC")}  ${dms(obs.lon, "E", "W")} ${dms(obs.lat, "N", "S")}`;
+  g.fillText(txt, Math.max(4, (W - g.measureText(txt).width) / 2), H - 4);
+  if (speed !== 1 || simOffset) { g.fillStyle = "#ff0"; g.fillText(speed === 0 ? "⏸ PAUSADO" : `${speed}× ${speed < 0 ? "(voltando)" : ""}`, 6, 16); }
+};
+
+// ---------- clique, passar o mouse ----------
+const hit = e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height; let best = null, bd = 10; for (const [sx, sy, i] of screen) { const d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; best = i; } } return best; };
+let down = null;
+cv.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+cv.addEventListener("pointermove", e => { if (down && e.buttons && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 && $("follow").value !== "free") $("follow").value = "free"; });
+cv.addEventListener("pointerup", e => {
+  if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) { const i = hit(e); if (i != null) select(sats[i]); }
+  else if (down) $("follow").value = "free";
+  down = null;
+});
+cv.addEventListener("pointermove", e => {
+  const tip = $("tip"), i = e.buttons ? null : hit(e);
+  if (i == null) { tip.style.display = "none"; return; }
+  const p = pos[i], r = cv.getBoundingClientRect();
+  tip.textContent = `${sats[i].name} · ${p ? Math.round(p.h) + " km" : ""}`; tip.style.display = "block";
+  tip.style.left = `${e.clientX - r.left + 12}px`; tip.style.top = `${e.clientY - r.top + 12}px`;
+});
+cv.addEventListener("pointerleave", () => ($("tip").style.display = "none"));
+
+// ---------- selecionado ----------
+function select(s) { sel = s; lastTrack = 0; if (s && $("follow").value !== "obs") $("follow").value = "sel"; tick(true); renderSel(true); }
+let selPasses = null;
+function renderSel(recompute) {
+  if (!sel) { $("sel").innerHTML = `<span class="muted">Clique num satélite no globo, na lista ou use a busca.</span>`; return; }
+  const now = globe.time || new Date(), p = satInfo(sel, now); if (!p) { $("sel").textContent = "Órbita inválida (TLE muito antiga)."; return; }
+  const e = elements(sel), la = look(p), v = Math.hypot(p.vel.x, p.vel.y, p.vel.z), lit = sunlit(p, now), dark = sunElevAtObs(now) < -6;
+  if (recompute || !selPasses) selPasses = passes(sel, now);
+  const g = GROUPS.find(x => x.id === sel.group);
+  const vis = la.el > 0 ? (lit && dark ? "<b style=\"color:#006400\">sim — dá para ver a olho nu (se for brilhante)</b>" : lit ? "acima do horizonte, mas é dia aí" : "acima do horizonte, na sombra da Terra") : "abaixo do horizonte";
+  $("sel").innerHTML = `<div class="kv">
+    <span>Nome</span><b>${esc(sel.name)}</b>
+    <span>NORAD / COSPAR</span><span>${sel.norad} · ${esc(sel.intl)}</span>
+    <span>Categoria</span><span>${esc(g?.name || "")}</span>
+    <span>Altitude</span><b>${Math.round(p.h).toLocaleString("pt-BR")} km</b>
+    <span>Velocidade</span><span>${v.toFixed(2)} km/s (${Math.round(v * 3600).toLocaleString("pt-BR")} km/h)</span>
+    <span>Posição</span><span>${p.lat.toFixed(2)}°, ${p.lon.toFixed(2)}°</span>
+    <span>Volta na Terra</span><span>${e.period < 200 ? `${e.period.toFixed(1)} min` : `${(e.period / 60).toFixed(1)} h`} · incl. ${e.inc.toFixed(1)}°</span>
+    <span>Perigeu / apogeu</span><span>${Math.round(e.peri).toLocaleString("pt-BR")} / ${Math.round(e.apo).toLocaleString("pt-BR")} km</span>
+    <span>Iluminado pelo Sol</span><span>${lit ? "sim ☀" : "não (na sombra)"}</span>
+    <span>Daqui</span><span>${la.el > 0 ? `elevação ${la.el.toFixed(0)}°, azimute ${la.az.toFixed(0)}° (${cardinal(la.az)}), ${Math.round(la.range).toLocaleString("pt-BR")} km` : `${la.el.toFixed(0)}° (abaixo do horizonte)`}</span>
+    <span>Visível?</span><span>${vis}</span>
+  </div>
+  <div class="passes">${selPasses.length ? "Próximas passagens:<br>" + selPasses.map(x => `${new Date(x.aos).toLocaleString("pt-BR", { weekday: "short", hour: "2-digit", minute: "2-digit" })} · máx ${Math.round(x.max)}° · ${Math.round((x.los - x.aos) / 60000)} min`).join("<br>") : (e.period > 1300 ? "Geoestacionário: fica parado no céu." : "Sem passagens nas próximas 24 h.")}</div>
+  <div class="row" style="margin-top:4px"><button id="selFollow">Seguir</button><button id="selClear">Limpar</button></div>`;
+  $("selFollow").onclick = () => { $("follow").value = "sel"; tick(); };
+  $("selClear").onclick = () => { sel = null; track = null; renderSel(); tick(); };
+}
+const cardinal = a => ["N", "NE", "L", "SE", "S", "SO", "O", "NO"][Math.round(a / 45) % 8];
+function find(q) {
+  q = q.trim().toLowerCase(); if (!q) return null;
+  return sats.find(s => String(s.norad) === q) || sats.find(s => s.name.toLowerCase() === q) || sats.find(s => s.name.toLowerCase().includes(q));
+}
+$("go").onclick = () => { const s = find($("q").value); s ? select(s) : alert("Não achei nas categorias marcadas. Marque mais categorias (ex.: Mais brilhantes, Científicos)."); };
+$("q").addEventListener("keydown", e => { if (e.key === "Enter") $("go").click(); });
+
+// ---------- acima de você ----------
+function renderAbove() {
+  const now = globe.time || new Date(), rows = [];
+  for (let i = 0; i < sats.length; i++) { const p = pos[i]; if (!p) continue; const la = look(p); if (la.el > 10) rows.push([la.el, la.az, p.h, i]); }
+  rows.sort((a, b) => b[0] - a[0]);
+  $("above").innerHTML = rows.slice(0, 60).map(([el, az, h, i]) => `<tr data-i="${i}"><td><b style="display:inline-block;width:8px;height:8px;background:${sats[i].color};border:1px solid #000"></b> ${esc(sats[i].name)}</td><td>${el.toFixed(0)}°</td><td>${az.toFixed(0)}° ${cardinal(az)}</td><td>${Math.round(h).toLocaleString("pt-BR")} km</td></tr>`).join("") || `<tr><td colspan="4" class="muted">nenhum acima de 10° agora</td></tr>`;
+  $("obsTxt").textContent = `· ${rows.length} acima de 10°`;
+  void now;
+}
+$("above").addEventListener("click", e => { const tr = e.target.closest("[data-i]"); if (tr) select(sats[+tr.dataset.i]); });
+
+// ---------- controles ----------
+document.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => setSpeed(+b.dataset.sp));
+$("now").onclick = () => { simBase = Date.now(); realBase = performance.now(); simOffset = 0; setSpeed(1); lastTrack = 0; tick(true); renderSel(true); };
+$("zin").onclick = () => { globe.zoom = Math.min(40, globe.zoom * 1.4); globe.draw(); };
+$("zout").onclick = () => { globe.zoom = Math.max(0.6, globe.zoom / 1.4); globe.draw(); };
+$("follow").onchange = () => tick(true);
+$("labels").onchange = $("foot").onchange = () => globe.draw();
+
+// ---------- início ----------
+try { const i = await (await fetch("/api/sat/info")).json(); if (i.observer) obs = i.observer; } catch {}
+fit(); await loadGroups();
+const iss = sats.find(s => s.norad === 25544); if (iss) select(iss);
+let lastAbove = 0, lastSel = 0;
+(function loop() {
+  requestAnimationFrame(loop);
+  const t = performance.now(), every = sats.length > 3000 ? 700 : speed === 1 ? 500 : 120;
+  if (t - (loop.last || 0) < every) return; loop.last = t;
+  tick();
+  $("clock").textContent = (globe.time || new Date()).toLocaleString("pt-BR");
+  if (t - lastAbove > 3000) { lastAbove = t; renderAbove(); }
+  if (sel && t - lastSel > 1000) { lastSel = t; renderSel(false); }
+})();
+</script>
+</body></html>
