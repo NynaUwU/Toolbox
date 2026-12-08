@@ -21,7 +21,8 @@ import { hub } from "./lib/sdr/hub.mjs";
 import * as sdrInstall from "./lib/sdr/install.mjs";
 import * as sats from "./lib/sdr/sat.mjs";
 import * as clock from "./lib/clock.mjs";
-import { attachChat } from "./lib/chat.mjs";
+import { attachChat, verifyUser, knownUser, pushEach, postFile, setFilesProvider } from "./lib/chat.mjs";
+import * as share from "./lib/fileshare.mjs";
 import { attachBlockverse } from "./lib/blockverse.mjs";
 import * as cities from "./lib/cities.mjs";
 import * as orbits from "./lib/orbits.mjs";
@@ -206,6 +207,31 @@ app.post("/api/sdr/demo", access.localOnly, (req, res) => { writeConfig({ sdrDem
 
 // ---------- Satélites ----------
 // Órbitas de satélites por categoria (OrbitView)
+// ---------- FileDrop: arquivos compartilhados pela rede (aba "Arquivos" do chat) ----------
+setFilesProvider(share.listFor);
+share.setNotifier(() => pushEach(id => ({ type: "files", files: share.listFor(id) })));
+const chatUser = (req, res) => {
+  const id = String(req.get("x-chat-id") || "");
+  if (verifyUser(id, req.get("x-chat-secret"))) return id;
+  res.status(401).json({ error: "Identidade do chat inválida: recarregue a página." }); return null;
+};
+const shareErr = (res, e) => res.status(e.status && e.status < 600 ? e.status : 500).set("Connection", "close").json({ error: e.message });
+app.get("/api/share", (req, res) => { const u = chatUser(req, res); if (u) res.json({ files: share.listFor(u), limits: share.limits() }); });
+app.put("/api/share/upload", async (req, res) => {
+  const u = chatUser(req, res); if (!u) return;
+  const to = String(req.query.to || "*");
+  if (to !== "*" && !knownUser(to)) return shareErr(res, Object.assign(new Error("Destinatário desconhecido."), { status: 400 }));
+  try {
+    const f = await share.upload(req, u, { name: req.query.name, to });
+    postFile(u, f.to, f);
+    res.json({ ok: true, id: f.id });
+  } catch (e) { if (!res.headersSent && !req.destroyed) shareErr(res, e); }
+});
+app.post("/api/share/:id/ticket", (req, res) => { const u = chatUser(req, res); if (!u) return; try { res.json(share.ticket(req.params.id, u)); } catch (e) { shareErr(res, e); } });
+app.post("/api/share/:id/extend", (req, res) => { const u = chatUser(req, res); if (!u) return; try { share.extend(req.params.id, u); res.json({ ok: true }); } catch (e) { shareErr(res, e); } });
+app.delete("/api/share/:id", (req, res) => { const u = chatUser(req, res); if (!u) return; try { share.remove(req.params.id, u); res.json({ ok: true }); } catch (e) { shareErr(res, e); } });
+app.get("/api/share/dl/:token/:name", (req, res) => share.serve(req, res, req.params.token));
+
 app.get("/api/orbits/groups", (req, res) => res.json({ groups: orbits.list() }));
 app.get("/api/orbits/group/:id", async (req, res) => { try { res.json(await orbits.group(req.params.id, req.query.refresh === "1")); } catch (e) { res.status(503).json({ error: e.message }); } });
 app.get("/api/sat/info", async (req, res) => { try { res.json(await sats.info()); } catch (e) { res.status(500).json({ error: e.message }); } });
@@ -407,6 +433,7 @@ fs.mkdirSync(TMP, { recursive: true });
 await updater.currentVersion();
 
 const httpServer = app.listen(PORT, HOST, () => {
+  httpServer.requestTimeout = 0; // envios grandes do FileDrop podem passar dos 5 min padrão do Node
   const url = `http://localhost:${PORT}`;
   const lan = access.lanUrls(PORT).filter(u => !u.virtual).map(u => `    ${u.url}`).join("\n");
   console.log(`\n  Toolbox rodando em ${url}`);

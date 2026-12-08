@@ -1,4 +1,5 @@
-// Chat entre os aparelhos conectados (painel da página principal).
+// Chat entre os aparelhos conectados (painel da página principal) + aba de arquivos (FileDrop).
+import { initFiles, fmtSize } from "./files.js";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
@@ -11,18 +12,38 @@ document.body.insertAdjacentHTML("beforeend", `
     <div class="title-bar-controls"><button aria-label="Minimize" id="chatMin" title="Minimizar"></button></div></div>
   <div class="window-body">
     <div class="chat-me"><label for="chatName">Seu nome:</label><input id="chatName" maxlength="24" placeholder="como os outros te veem"><span class="muted" id="chatState">conectando…</span></div>
-    <div class="chat-main">
-      <ul class="chat-users sunken-panel" id="chatUsers"></ul>
-      <div class="chat-conv">
-        <div class="chat-msgs sunken-panel" id="chatMsgs"></div>
-        <form class="chat-form" id="chatForm"><input id="chatText" maxlength="2000" autocomplete="off" placeholder="Mensagem para todos…"><button class="default">Enviar</button></form>
+    <menu role="tablist" class="chat-tabs">
+      <li role="tab" aria-selected="true" data-tab="conv"><a tabindex="0">💬 Conversas</a></li>
+      <li role="tab" data-tab="files"><a tabindex="0">📁 Arquivos <b class="badge" id="filesBadge" hidden></b></a></li>
+    </menu>
+    <div class="window chat-panel" role="tabpanel" id="tabConv"><div class="window-body">
+      <div class="chat-main">
+        <ul class="chat-users sunken-panel" id="chatUsers"></ul>
+        <div class="chat-conv">
+          <div class="chat-msgs sunken-panel" id="chatMsgs"></div>
+          <form class="chat-form" id="chatForm"><button type="button" id="chatAttach" title="Compartilhar arquivo nesta conversa (fica 5 min disponível)">📎</button><input id="chatText" maxlength="2000" autocomplete="off" placeholder="Mensagem para todos…"><button class="default">Enviar</button></form>
+        </div>
       </div>
-    </div>
+    </div></div>
+    <div class="window chat-panel" role="tabpanel" id="tabFiles" hidden><div class="window-body" id="filesPanel"></div></div>
   </div>
+  <div class="chat-dropzone" id="chatDrop">📁 Solte para compartilhar</div>
 </div>`);
 
-let ws = null, me = null, users = {}, current = "*", retry = 1000;
+let ws = null, me = null, users = {}, current = "*", retry = 1000, tab = "conv";
 const convs = { "*": [] }, unread = {};
+let newFiles = 0, availSig = "";
+
+const files = initFiles({
+  panel: $("#filesPanel"),
+  ident: () => ({ id: me, secret: store.get("chat-secret") }),
+  users: () => users, nameOf: id => nameOf(id), defaultTo: () => current,
+  onCount: n => { newFiles = n; const b = $("#filesBadge"); b.hidden = !n || tab === "files"; b.textContent = n; },
+  onAvailability: () => {
+    const sig = (convs[current] || []).filter(m => m.file).map(m => files.available(m.file.id) ? 1 : 0).join("");
+    if (sig !== availSig) { availSig = sig; renderMsgs(); }
+  },
+});
 
 function connect() {
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/chat`);
@@ -37,8 +58,9 @@ function onMsg(m) {
     $("#chatName").value = m.name; store.set("chat-name", m.name);
     convs["*"] = m.general;
     for (const [other, list] of Object.entries(m.dms)) convs[other] = list;
-    setUsers(m.users); renderMsgs(); $("#chatState").textContent = "";
+    setUsers(m.users); files.update(m.files || []); renderMsgs(true); $("#chatState").textContent = "";
   } else if (m.type === "users") setUsers(m.users);
+  else if (m.type === "files") files.update(m.files);
   else if (m.type === "msg") {
     const k = m.msg.to === "*" ? "*" : m.msg.from === me ? m.msg.to : m.msg.from;
     (convs[k] ||= []).push(m.msg);
@@ -49,7 +71,7 @@ function onMsg(m) {
   } else if (m.type === "error") { $("#chatState").textContent = m.text; setTimeout(() => ($("#chatState").textContent = ""), 4000); }
 }
 
-function setUsers(list) { users = Object.fromEntries(list.map(u => [u.id, u])); renderUsers(); renderMsgs(); }
+function setUsers(list) { users = Object.fromEntries(list.map(u => [u.id, u])); renderUsers(); renderMsgs(); files.fillTo(); }
 const nameOf = id => (users[id]?.name || "?");
 
 function renderUsers() {
@@ -67,18 +89,47 @@ function openConv(k) {
   current = k; unread[k] = 0;
   $("#chatWith").textContent = k === "*" ? "Geral" : nameOf(k);
   $("#chatText").placeholder = k === "*" ? "Mensagem para todos…" : `Mensagem privada para ${nameOf(k)}…`;
-  renderUsers(); renderMsgs(); badge(); $("#chatText").focus();
+  renderUsers(); renderMsgs(true); badge(); if (tab === "conv") $("#chatText").focus();
 }
 
-function renderMsgs() {
-  const list = convs[current] || [], box = $("#chatMsgs");
+const fileCard = f => `<div class="msg-file">📎 <b>${esc(f.name)}</b> <span class="t">${fmtSize(f.size)}</span> ${files.available(f.id)
+  ? `<button data-dl="${esc(f.id)}">⬇ Baixar</button>` : `<span class="t">(não está mais disponível)</span>`}</div>`;
+
+function renderMsgs(force) {
+  const list = convs[current] || [], box = $("#chatMsgs"), stick = force || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   let lastDay = "";
   box.innerHTML = list.map(m => {
     const day = new Date(m.time).toLocaleDateString("pt-BR"), sep = day !== lastDay ? `<div class="day">${day}</div>` : ""; lastDay = day;
-    return `${sep}<div class="msg ${m.from === me ? "mine" : ""}"><b>${esc(m.from === me ? "Você" : nameOf(m.from))}</b> <span class="t">${hm(m.time)}</span><div>${linkify(m.text)}</div></div>`;
+    return `${sep}<div class="msg ${m.from === me ? "mine" : ""}"><b>${esc(m.from === me ? "Você" : nameOf(m.from))}</b> <span class="t">${hm(m.time)}</span>${m.file ? fileCard(m.file) : `<div>${linkify(m.text)}</div>`}</div>`;
   }).join("") || `<p class="muted" style="padding:6px">${current === "*" ? "Ninguém falou ainda. Diga oi para todos os aparelhos conectados!" : "Conversa privada: só vocês dois veem estas mensagens."}</p>`;
-  box.scrollTop = box.scrollHeight;
+  if (stick) box.scrollTop = box.scrollHeight;
 }
+$("#chatMsgs").addEventListener("click", e => { const b = e.target.closest("[data-dl]"); if (b) files.download(b.dataset.dl); });
+
+// ---------- abas (Conversas / Arquivos) e arrastar arquivos ----------
+function setTab(t) {
+  tab = t;
+  for (const li of document.querySelectorAll(".chat-tabs [role=tab]")) li.setAttribute("aria-selected", String(li.dataset.tab === t));
+  $("#tabConv").hidden = t !== "conv"; $("#tabFiles").hidden = t !== "files";
+  $("#chatWin .title-bar-text").firstChild.textContent = t === "files" ? "📁 FileDrop — arquivos pela rede" : "💬 Chat — ";
+  $("#chatWith").hidden = t === "files";
+  if (t === "files") { files.fillTo(); const sel = $("#fdTo"); if ([...sel.options].some(o => o.value === current)) sel.value = current; $("#filesBadge").hidden = true; }
+  else { $("#filesBadge").hidden = !newFiles; $("#chatText").focus(); }
+}
+document.querySelector(".chat-tabs").addEventListener("click", e => { const li = e.target.closest("[data-tab]"); if (li) setTab(li.dataset.tab); });
+document.querySelector(".chat-tabs").addEventListener("keydown", e => { const li = e.target.closest("[data-tab]"); if (li && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setTab(li.dataset.tab); } });
+$("#chatAttach").onclick = () => { setTab("files"); $("#fdInput").click(); };
+let dragDepth = 0;
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes("Files");
+$("#chatWin").addEventListener("dragenter", e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $("#chatDrop").classList.add("on"); });
+$("#chatWin").addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
+$("#chatWin").addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; $("#chatDrop").classList.remove("on"); } });
+$("#chatWin").addEventListener("drop", e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); dragDepth = 0; $("#chatDrop").classList.remove("on");
+  const list = [...e.dataTransfer.files]; if (!list.length) return;
+  setTab("files"); files.add(list);
+});
 
 $("#chatForm").onsubmit = e => {
   e.preventDefault();

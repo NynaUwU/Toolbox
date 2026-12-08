@@ -82,7 +82,7 @@ body.full .layout { padding: 0; }
 #lanUrls a { color: #000080; }
 
 /* ---------- Chat ---------- */
-#chatWin { position: fixed; right: 12px; bottom: 40px; width: min(560px, calc(100vw - 24px)); height: min(460px, calc(100vh - 110px)); z-index: 90; display: flex; flex-direction: column; }
+#chatWin { position: fixed; right: 12px; bottom: 40px; width: min(600px, calc(100vw - 24px)); height: min(520px, calc(100vh - 110px)); z-index: 90; display: flex; flex-direction: column; }
 #chatWin[hidden] { display: none; }
 #chatWin .window-body { flex: 1; display: flex; flex-direction: column; gap: 6px; min-height: 0; margin: 4px; }
 .chat-me { display: flex; gap: 6px; align-items: center; }
@@ -104,6 +104,36 @@ body.full .layout { padding: 0; }
 .chat-form { display: flex; gap: 4px; }
 .chat-form input { flex: 1; }
 @media (max-width: 560px) { .chat-users { width: 110px; } }
+.chat-tabs { margin: 0 0 -6px; }
+.chat-tabs .badge { font-size: 10px; }
+#chatWin .chat-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; }
+#chatWin .chat-panel[hidden] { display: none; }
+#chatWin .chat-panel > .window-body { margin: 6px; }
+.chat-form #chatAttach { min-width: 30px; padding: 0 4px; }
+.msg-file { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.msg-file button { min-width: 0; padding: 0 8px; }
+.chat-dropzone { display: none; position: absolute; inset: 22px 3px 3px; background: rgba(0, 0, 128, 0.78); color: #fff; font-size: 18px; font-weight: bold;
+  align-items: center; justify-content: center; border: 2px dashed #fff; pointer-events: none; z-index: 2; }
+.chat-dropzone.on { display: flex; }
+/* FileDrop */
+.fd-drop { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; padding: 8px; border: 2px dashed #808080; background: #fff; }
+.fd-drop select { max-width: 190px; }
+.fd-help { margin: 0; font-size: 11px; }
+.fd-list { flex: 1; min-height: 0; overflow: auto; background: #fff; }
+.fd-list table { width: 100%; table-layout: fixed; }
+.fd-list td { vertical-align: top; }
+.fd-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-sub { white-space: normal; font-size: 10px; color: #444; margin-top: 2px; }
+.fd-sub:empty { display: none; }
+.fd-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-priv { font-size: 10px; color: #800080; }
+.fd-btns { white-space: nowrap; text-align: right; }
+.fd-btns button { min-width: 0; padding: 0 6px; margin-left: 2px; }
+.fd-bar { display: inline-block; width: 70px; height: 9px; border: 1px solid #808080; background: #fff; vertical-align: middle; margin-right: 4px; }
+.fd-bar i { display: block; height: 100%; background: #000080; }
+.fd-dl { margin-right: 8px; white-space: nowrap; }
+.fd-err { color: #b00; }
+@media (max-width: 560px) { .fd-col-who { display: none; } .fd-drop select { max-width: 150px; } }
 
 /* ================= Modo jogo (escuro, hi-tech) ================= */
 body.game { background: #05080e; background-image: linear-gradient(rgba(63,240,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(63,240,255,.05) 1px, transparent 1px); background-size: 32px 32px; color: #cfe7ff; }
@@ -134,4 +164,6 @@ body.game .game-intro { font: bold 13px "Courier New", monospace; color: #ff9fe8
 body.game #chatWin .window-body, body.game .chat-users, body.game .chat-msgs { background: #070b12; color: #cfe7ff; }
 body.game .chat-msgs .msg { background: #0d1522; border-color: #1d3350; } body.game .chat-msgs .msg.mine { background: #102a3a; }
 body.game .chat-users li.sel { background: #0b5f7a; }
+body.game .fd-drop, body.game .fd-list, body.game .chat-panel { background: #070b12; color: #cfe7ff; }
+body.game .fd-sub { color: #9fb6cc; } body.game .fd-bar { background: #070b12; } body.game .fd-bar i { background: #2fa8d8; }
 body.game input[type=text], body.game #chatText, body.game #chatName { background: #070b12; color: #cfe7ff; }

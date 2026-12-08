@@ -88,6 +88,11 @@ Para iniciar junto com o Windows: `Win + R` → `shell:startup` → cole ali um 
 - Botão **💬 Chat** no topo (em qualquer ferramenta): conversa **Geral** com todos os aparelhos conectados e **privada** com cada um.
 - Cada aparelho define o próprio nome; a identidade fica salva no navegador (e protegida por uma chave, ninguém se passa por outro).
 - Histórico salvo no servidor (últimas 300 mensagens por conversa), contador de não lidas, aviso sonoro e notificação.
+- **📁 FileDrop** (aba **Arquivos** da janela do chat): compartilha arquivos entre os aparelhos — para todos ou só para uma pessoa (📎 na conversa ou arrastando o arquivo para a janela).
+  - Cada arquivo fica disponível por **5 min** (quem enviou pode dar **+5 min** ou apagar). Aparece um aviso 📎 com botão **Baixar** na conversa.
+  - Quem já começou a baixar **termina mesmo depois de expirar**: o arquivo só é apagado quando esse download acaba ou fica parado por 15 min. O link aceita retomada (o **Retomar** do navegador continua de onde parou).
+  - Quem enviou vê o progresso de cada pessoa baixando. Limites: 8 GB por arquivo, 20 GB no total, sempre deixando 2 GB livres no disco.
+  - Os arquivos ficam em `tmp\share` (apagada ao reiniciar a Toolbox) e são sempre entregues como download — nunca abertos nem executados no PC da Toolbox.
 
 ## Acesso pela rede
 
