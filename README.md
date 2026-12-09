@@ -97,6 +97,10 @@ Para iniciar junto com o Windows: `Win + R` → `shell:startup` → cole ali um 
 ## Acesso pela rede
 
 - Outros PCs/celulares da mesma rede abrem `http://<IP do PC>:3098` (o endereço aparece na janela do servidor e no botão **🌐 Rede**).
+- **Pelo nome:** os aparelhos também abrem **`http://toolbox.local`** (sem decorar o IP). A Toolbox anuncia o nome na rede por mDNS/Bonjour (UDP 5353) e também escuta na porta 80 quando ela está livre; se a 80 estiver ocupada, use `http://toolbox.local:3098`.
+  - Funciona em Windows 10/11, iPhone/Mac, Linux com Avahi e Android 12 ou mais novo. Em Android antigo, use o IP.
+  - O nome pode ser trocado em **🌐 Rede** (ex.: `pc-sala` → `http://pc-sala.local`), útil se houver duas Toolbox na mesma rede.
+  - Se não funcionar num PC Windows, confira se a rede está como **Privada** (em rede Pública o Windows bloqueia a descoberta de aparelhos).
 - No botão **🌐 Rede** (só no PC da Toolbox): ligar/desligar o acesso pela rede e definir uma senha.
 - Pela rede, ficam ocultas/bloqueadas as ações que agiriam no PC da Toolbox (atualizar a Toolbox/yt-dlp, baixar o LibreOffice portátil).
 - Todo arquivo gerado tem um botão **⬇ Baixar** — funciona no PC da Toolbox e em qualquer aparelho da rede.

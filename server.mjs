@@ -2,6 +2,7 @@
 import express from "express";
 import multer from "multer";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import { spawn, execFile } from "node:child_process";
 import { ROOT, OUTPUT, TMP, DATA, IS_WIN, findTool, insideDir, safeName, uniquePath, outDir, readConfig, writeConfig } from "./lib/paths.mjs";
@@ -26,6 +27,7 @@ import * as share from "./lib/fileshare.mjs";
 import { attachBlockverse } from "./lib/blockverse.mjs";
 import * as cities from "./lib/cities.mjs";
 import * as orbits from "./lib/orbits.mjs";
+import * as mdns from "./lib/mdns.mjs";
 
 const PORT = Number(process.env.TOOLBOX_PORT) || 3098;
 const HOST = "0.0.0.0"; // aceita conexões da rede local (ver lib/access.mjs)
@@ -53,10 +55,17 @@ app.post("/api/login", (req, res) => {
   res.json({ ok: true });
 });
 app.get("/api/whoami", (req, res) => res.json({
-  local: access.isLocal(req), ip: access.clientIp(req), urls: access.lanUrls(PORT), ...access.settings(),
+  local: access.isLocal(req), ip: access.clientIp(req), urls: access.lanUrls(PORT), ...access.settings(), nameUrl: nameUrl(),
 }));
-app.get("/api/settings/lan", access.localOnly, (req, res) => res.json({ ...access.settings(), urls: access.lanUrls(PORT) }));
-app.post("/api/settings/lan", access.localOnly, (req, res) => res.json(access.save(req.body || {})));
+// Nome na rede (http://toolbox.local): respondedor mDNS + porta 80 (se estiver livre) para dispensar o ":3098"
+let port80 = false;
+const nameUrl = () => `http://${mdns.state.name}.local${port80 ? "" : `:${PORT}`}`;
+const nameInfo = () => ({ url: nameUrl(), ok: mdns.state.ok, error: mdns.state.error, port80 });
+app.get("/api/settings/lan", access.localOnly, (req, res) => res.json({ ...access.settings(), urls: access.lanUrls(PORT), name: nameInfo() }));
+app.post("/api/settings/lan", access.localOnly, (req, res) => {
+  try { const r = access.save(req.body || {}); mdns.setName(r.lanName, true); res.json({ ...r, name: nameInfo() }); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
 
 // ---------- Arquivos estáticos ----------
 app.use("/vendor/98", express.static(path.join(ROOT, "node_modules", "98.css", "dist")));
@@ -438,6 +447,7 @@ const httpServer = app.listen(PORT, HOST, () => {
   const lan = access.lanUrls(PORT).filter(u => !u.virtual).map(u => `    ${u.url}`).join("\n");
   console.log(`\n  Toolbox rodando em ${url}`);
   if (lan) console.log(`  Na rede (outros PCs): \n${lan}${access.settings().hasPassword ? "\n  (protegido por senha)" : ""}`);
+  if (access.settings().lanAccess) setTimeout(() => console.log(mdns.state.ok ? `  Pelo nome: ${nameUrl()}\n` : `  (nome ${mdns.state.name}.local indisponível: ${mdns.state.error})\n`), 1500);
   console.log(`  Arquivos salvos em: ${OUTPUT}\n  (feche esta janela para encerrar)\n`);
   if (process.argv.includes("--open")) {
     const [cmd, args] = IS_WIN ? ["cmd", ["/c", "start", "", url]] : [process.platform === "darwin" ? "open" : "xdg-open", [url]];
@@ -453,10 +463,21 @@ const httpServer = app.listen(PORT, HOST, () => {
 const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 // WebSocket do chat entre os aparelhos conectados
 const chatWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
-httpServer.on("upgrade", (req, socket, head) => {
+function onUpgrade(req, socket, head) {
   if (!access.allowUpgrade(req)) { socket.destroy(); return; }
   if (req.url.startsWith("/ws/sdr")) wss.handleUpgrade(req, socket, head, ws => hub.attach(ws, req));
   else if (req.url.startsWith("/ws/chat")) chatWss.handleUpgrade(req, socket, head, ws => attachChat(ws, req));
   else if (req.url.startsWith("/ws/blockverse")) chatWss.handleUpgrade(req, socket, head, ws => attachBlockverse(ws, req));
   else socket.destroy();
-});
+}
+httpServer.on("upgrade", onUpgrade);
+
+// Mesma Toolbox também na porta 80, para abrir só http://toolbox.local (se a porta estiver ocupada, fica só a 3098)
+if (PORT !== 80 && !process.env.TOOLBOX_NO_PORT80) {
+  const s80 = http.createServer(app);
+  s80.requestTimeout = 0;
+  s80.on("error", () => {});
+  s80.on("upgrade", onUpgrade);
+  s80.listen(80, HOST, () => { port80 = true; });
+}
+mdns.start(access.settings().lanName, () => access.settings().lanAccess);

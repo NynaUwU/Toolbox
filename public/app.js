@@ -161,18 +161,24 @@ $("#st-version").onclick = checkNow;
 // ---------- Acesso pela rede (só no PC da Toolbox) ----------
 async function openLan() {
   const s = await getJSON("/api/settings/lan");
-  const real = s.urls.filter(u => !u.virtual);
-  $("#lanUrls").innerHTML = (real.length ? real : s.urls).map(u => `<li><a href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.url)}</a> <span class="muted">(${esc(u.name)})</span></li>`).join("")
+  const real = s.urls.filter(u => !u.virtual), named = s.name?.ok ? [{ url: s.name.url, name: "pelo nome" }] : [];
+  $("#lanUrls").innerHTML = [...named, ...(real.length ? real : s.urls)].map(u => `<li><a href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.url)}</a> <span class="muted">(${esc(u.name)})</span></li>`).join("")
     || "<li>Nenhuma rede encontrada.</li>";
+  $("#lanName").value = s.lanName || "toolbox";
+  $("#lanNameState").innerHTML = !s.name ? "" : !s.name.ok
+    ? `✖ Não deu para anunciar o nome (${esc(s.name.error || "iniciando…")}). Use o endereço com IP.`
+    : `Celulares e PCs da rede podem abrir <b>${esc(s.name.url)}</b> em vez do IP.${s.name.port80 ? "" : " A porta 80 está ocupada neste PC, por isso o endereço precisa do <b>:3098</b>."}
+       <br>Android antigo (antes do 12) pode não reconhecer nomes <b>.local</b>: nele, use o IP.`;
   $("#lanOn").checked = s.lanAccess;
   $("#lanPwState").textContent = s.hasPassword ? "🔒 Há uma senha definida. Digite outra para trocar." : "🔓 Sem senha: qualquer aparelho da rede pode usar.";
   $("#lanPw").value = ""; $("#lanMsg").textContent = "";
   $("#lanBack").hidden = false;
 }
 async function saveLan(extra = {}) {
-  const body = { lanAccess: $("#lanOn").checked, ...extra };
+  const body = { lanAccess: $("#lanOn").checked, lanName: $("#lanName").value, ...extra };
   if (!extra.clearPassword && $("#lanPw").value) body.password = $("#lanPw").value;
-  await getJSON("/api/settings/lan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch("/api/settings/lan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) { $("#lanMsg").textContent = `✖ ${(await r.json().catch(() => ({}))).error || "Erro ao salvar"}`; return; }
   $("#lanMsg").textContent = "✔ Salvo"; setTimeout(openLan, 600);
 }
 $("#btn-lan").onclick = openLan;
