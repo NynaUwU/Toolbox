@@ -118,7 +118,8 @@ table.bom th{background:var(--face);position:sticky;top:0}
 .badge{display:inline-block;padding:0 5px;color:#fff;font-weight:bold;font-size:10px;line-height:15px}
 .badge.a{background:#0a7ea4}.badge.b{background:#c76a00}.badge.p{background:#b00000}.badge.s{background:#666}.badge.g{background:#2f9e44}
 #planBar b{padding:0 4px}
-@media (max-width:760px){.pc-cmp{grid-template-columns:1fr}#dlgLinks .dbody{overflow-x:auto}.lk{min-width:620px}}
+#lbTxt{padding:0 4px;font-size:11px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:760px){#lbTxt{max-width:150px}.pc-cmp{grid-template-columns:1fr}#dlgLinks .dbody{overflow-x:auto}.lk{min-width:620px}}
 </style>
 <!-- sem script clássico: tudo roda no módulo abaixo; o 2D funciona mesmo sem three.js -->
 </head>
@@ -164,9 +165,10 @@ table.bom th{background:var(--face);position:sticky;top:0}
     <div class="pane" id="pane2d">
       <canvas id="cv"></canvas>
       <div class="ovl" id="tb2d">
-        <div class="grp"><button id="tSel" class="on" title="Selecionar / mover (V)">↖ Selecionar</button><button id="tWire" title="Desenhar fio (W)">⌇ Fio</button></div>
+        <div class="grp"><button id="tSel" class="on" title="Selecionar / mover (V)">↖ Selecionar</button><button id="tWire" title="Desenhar fio (W)">⌇ Fio</button><button id="tLink" title="Ligar pinos (K): arraste de um pino até outro (ou clique nos dois) para anotar na tabela quais pinos devem se ligar">⇢ Ligar pinos</button></div>
         <div class="grp" id="wireOpts" hidden><label>Lado <select id="wSide"><option value="top">por cima (jumper)</option><option value="bottom">solda (embaixo)</option></select></label><span id="wCols"></span></div>
-        <div class="grp"><button id="tNames" title="Mostrar nomes dos pinos (N)">Nomes dos pinos</button><button id="tFlip" title="Ver pelo lado da solda, espelhado (B)">Lado da solda</button><button id="tFit" title="Ajustar à tela (F)">Ajustar</button></div>
+        <div class="grp" id="linkBar" hidden><span id="lbTxt"></span><button id="lbTable" title="Abrir a tabela de ligações (L)">Tabela</button><button id="lbGo" class="on" title="Calcular as rotas (trilha × jumper) das ligações anotadas">Calcular rotas…</button><button id="lbDel" hidden title="Remover a ligação selecionada (Del)">Remover</button></div>
+        <div class="grp"><button id="tLinks" class="on" title="Mostrar sobre a placa as ligações da tabela que ainda faltam (linhas tracejadas)">Ver ligações</button><button id="tNames" title="Mostrar nomes dos pinos (N)">Nomes dos pinos</button><button id="tFlip" title="Ver pelo lado da solda, espelhado (B)">Lado da solda</button><button id="tFit" title="Ajustar à tela (F)">Ajustar</button></div>
         <div class="grp" id="planBar" hidden><b>Prévia das rotas</b><button id="pbBack" title="Voltar ao comparativo">Comparativo</button><button id="pbApply" class="on">Aplicar</button><button id="pbDrop">Descartar</button></div>
         <span class="chip" id="placeChip" hidden><span id="placeTxt"></span> <label id="mountWrap" hidden>· Forma <select id="mountSel"></select> <small>(M troca)</small></label></span>
       </div>
@@ -426,12 +428,13 @@ const BOARDS = {
   preta: { n: 'Preta', base: '#2a2e35', pad: '#d1b05a', hole: '#050607' },
 };
 const PRESETS = [['3×7 cm', 27, 11], ['4×6 cm', 23, 15], ['5×7 cm', 27, 19], ['7×9 cm', 35, 27], ['9×15 cm', 59, 35], ['Mini 16×10', 16, 10]];
+const COBRE = '#f08a2a', COBRE_BORDA = 'rgba(110,45,0,.65)';   // pastilhas vistas pelo lado da solda (laranja de cobre)
 const WIRES = { vermelho: '#e03131', preto: '#2b2b2b', azul: '#1c7ed6', verde: '#2f9e44', amarelo: '#f5c211', branco: '#f1f3f5', laranja: '#f76707', solda: '#c9ced6' };
 const LEDCOL = { vermelho: '#ff2a2a', verde: '#2ee66b', amarelo: '#ffd21f', azul: '#2f7bff', branco: '#fff6e0', laranja: '#ff8a1f' };
 
 let S = novoProjeto();
 function novoProjeto() { return { name: 'Meu projeto', board: { cols: 27, rows: 19, color: 'marrom' }, comps: [], wires: [], links: [], route: { slack: 8, side: 'top' }, nid: 1 }; }
-const ui = { tool: 'select', place: null, mount: null, mountPref: {}, preview: null, ghostRot: 0, mouse: null, hole: null, sel: new Set(), drag: null, wireStart: null, space: false, names: false, wireCol: 'vermelho', wireSide: 'top', filter: '' };
+const ui = { tool: 'select', linkFrom: null, linkSel: null, showLinks: true, exporting: false, place: null, mount: null, mountPref: {}, preview: null, ghostRot: 0, mouse: null, hole: null, sel: new Set(), drag: null, wireStart: null, space: false, names: false, wireCol: 'vermelho', wireSide: 'top', filter: '' };
 const view = { s: 20, ox: 20, oy: 20, flip: false };
 const hist = { u: [], r: [] };
 const compById = id => S.comps.find(c => c.id === id), wireById = id => S.wires.find(w => w.id === id);
@@ -645,7 +648,8 @@ function render2D() {
   const pr = s * 0.36, hr = s * 0.19;
   for (let r = 0; r < B.rows; r++) for (let c = 0; c < B.cols; c++) {
     const [px, py] = w2s(c, r); if (px < -s || py < -s || px > W + s || py > H + s) continue;
-    ctx.fillStyle = bs.pad; ctx.beginPath(); ctx.arc(px, py, pr, 0, 7); ctx.fill();
+    ctx.fillStyle = view.flip ? COBRE : bs.pad; ctx.beginPath(); ctx.arc(px, py, pr, 0, 7); ctx.fill();
+    if (view.flip) { ctx.strokeStyle = COBRE_BORDA; ctx.lineWidth = 1; ctx.stroke(); }
     ctx.fillStyle = bs.hole; ctx.beginPath(); ctx.arc(px, py, hr, 0, 7); ctx.fill();
   }
   // numeração
@@ -666,6 +670,7 @@ function render2D() {
   }
   if (flip) { bot.forEach(w => drawWire2D(ctx, w, 'strong')); drawSolder(ctx); } else top.forEach(w => drawWire2D(ctx, w, 'strong'));
   if (ui.preview) for (const w of ui.preview) drawWire2D(ctx, w, 'strong');
+  else if (!ui.exporting) drawLinks(ctx);
   if (!ui.preview && S.wires.some(w => w.side !== 'bottom')) for (const e of badJumperEnds()) { const [px, py] = w2s(...e.p); ctx.save(); ctx.strokeStyle = '#ff3b1f'; ctx.lineWidth = 2.5; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(px, py, s * 0.55, 0, 7); ctx.stroke(); ctx.restore(); }
   for (const [k, n] of uso) if (n > 1) { const [a, b] = k.split(',').map(Number); const [px, py] = w2s(a, b); ctx.strokeStyle = '#ff2020'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, s * 0.5, 0, 7); ctx.stroke(); }
   // rótulos
@@ -686,6 +691,7 @@ function render2D() {
     drawComp2D(ctx, c, def, { x: sx, y: sy, s, flip, alpha: ok ? 0.7 : 0.35 });
     if (!ok) for (const p of pinsOf(c)) { const [px, py] = w2s(p.x, p.y); ctx.strokeStyle = '#ff2020'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, s * 0.4, 0, 7); ctx.stroke(); }
   }
+  if (ui.tool === 'link' && !ui.exporting) drawLinkTool(ctx, s);
   if (ui.tool === 'wire') {
     if (ui.hole) { const [px, py] = w2s(...ui.hole); ctx.strokeStyle = '#ffee33'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, s * 0.42, 0, 7); ctx.stroke(); }
     if (ui.wireStart && ui.hole) drawWire2D(ctx, { id: '', a: ui.wireStart, b: ui.hole, col: ui.wireCol, side: ui.wireSide }, ui.wireSide === 'bottom' && !flip ? 'weak' : 'strong');
@@ -737,6 +743,86 @@ function placeAt(hole) {
   if (def.mounts && ui.mount && ui.mount !== def.dm) c.m = ui.mount;
   if (!pinsInside(c)) { S.nid--; return say('Os pinos não cabem na placa nessa posição.'); }
   checkpoint(); S.comps.push(c); ui.sel = new Set([c.id]); changed();
+}
+/* ---- ligar pinos arrastando: anota na tabela de ligações (S.links) ---- */
+function pinAtHole(hl) { for (let i = S.comps.length - 1; i >= 0; i--) { const c = S.comps[i]; for (const p of pinsOf(c)) if (p.x === hl[0] && p.y === hl[1]) return { c, p }; } return null; }
+const samePin = (a, b) => a.c === b.c && a.p.i === b.p.i;
+const pinLabel = pn => pn.c.ref + '.' + pn.p.n;
+function pinSpec(c, p) {   // texto da tabela para este pino: o nome (pinos de mesmo nome são equivalentes); sem nome utilizável, a posição (#n)
+  const nm = (p.n || '').trim(), base = c.ref + '.';
+  if (nm && !nm.includes('#')) { const r = resolveSpec(base + nm); if (!r.err && r.pins.some(q => q.i === p.i)) return base + nm; }
+  return base + '#' + (p.i + 1);
+}
+function addLinkFromPins(A, B) {
+  for (const c of [A.c, B.c]) if (!c.ref || /[.\s]/.test(c.ref)) return say(`A referência “${c.ref || ''}” está vazia ou tem ponto/espaço e não funciona na tabela. Renomeie o componente.`, 7000);
+  const a = pinSpec(A.c, A.p), b = pinSpec(B.c, B.p), la = a.toLowerCase(), lb = b.toLowerCase();
+  if (la === lb) return say('Esses dois pinos têm o mesmo nome no mesmo componente: são equivalentes, não precisam de ligação.', 6000);
+  const dup = S.links.findIndex(l => { const x = (l.a || '').toLowerCase(), y = (l.b || '').toLowerCase(); return (x === la && y === lb) || (x === lb && y === la); });
+  if (dup >= 0) { ui.linkSel = S.links[dup]; updLinkBar(); redraw(); return say(`Essa ligação já está na tabela (linha ${dup + 1}).`, 5000); }
+  checkpoint(); const l = { a, b, note: '' }; S.links.push(l); ui.linkSel = l; changed();
+  say(`Ligação ${S.links.length} anotada: ${a} → ${b}` + (linkStatus(l, connUF()).k === 'ok' ? ' (já estão ligados pelos fios existentes).' : '. Quando terminar, clique em “Calcular rotas…”.'), 7000);
+}
+function removeLink(l) {
+  const i = S.links.indexOf(l); if (i < 0) return; checkpoint(); S.links.splice(i, 1); ui.linkSel = null; changed(); say(`Ligação ${i + 1} removida (Ctrl+Z desfaz).`, 5000);
+}
+function calcRoutes() {
+  if (!S.links.some(l => l.a && l.b)) return say('Anote ao menos uma ligação (arraste de um pino a outro).');
+  if (!S.comps.length) return say('Coloque os componentes na placa primeiro.');
+  openPlan();
+}
+function updLinkBar() {
+  const on = ui.tool === 'link'; $('#linkBar').hidden = !on; if (!on) return;
+  if (ui.linkSel && !S.links.includes(ui.linkSel)) ui.linkSel = null;
+  const f = connUF(), n = S.links.length, pend = S.links.filter(l => linkStatus(l, f).k === '').length, sel = ui.linkSel, i = S.links.indexOf(sel);
+  $('#lbTxt').textContent = sel ? `Ligação ${i + 1}: ${sel.a} → ${sel.b}` : ui.linkFrom ? `De ${pinLabel(ui.linkFrom)} — clique no pino de destino` : `Arraste de um pino a outro · ${n} na tabela${n ? ` (${pend} a ligar)` : ''}`;
+  $('#lbDel').hidden = !sel; $('#lbGo').disabled = !n;
+}
+function linkLines() {   // uma linha por ligação da tabela: do pino mais próximo de um lado ao do outro
+  const f = connUF(), out = [];
+  S.links.forEach((l, i) => {
+    const ra = resolveSpec(l.a), rb = resolveSpec(l.b); if (ra.err || rb.err) return;
+    let best = null; for (const p of ra.pins) for (const q of rb.pins) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (!best || d < best.d) best = { p, q, d }; }
+    out.push({ l, i, a: [best.p.x, best.p.y], b: [best.q.x, best.q.y], done: linkStatus(l, f).k === 'ok' });
+  });
+  return out;
+}
+function hitLink(px, py) {
+  let best = null, bd = 7;
+  for (const L of linkLines()) {
+    const [ax, ay] = w2s(...L.a), [bx, by] = w2s(...L.b), dx = bx - ax, dy = by - ay, d2 = dx * dx + dy * dy || 1, t = clamp(((px - ax) * dx + (py - ay) * dy) / d2, 0, 1), dd = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+    if (dd < bd) { bd = dd; best = L; }
+  }
+  return best;
+}
+function tagAt(ctx, text, x, y, fill = '#fff') { ctx.font = `bold ${clamp(view.s * 0.42, 10, 13)}px Tahoma,Arial,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = fill; ctx.strokeText(text, x, y); ctx.fillText(text, x, y); }
+function drawLinks(ctx) {   // linhas tracejadas pino → pino: o que a tabela pede e ainda não está ligado
+  const tool = ui.tool === 'link'; if ((!ui.showLinks && !tool) || !S.links.length) return;
+  const s = view.s;
+  for (const L of linkLines()) {
+    if (L.done && !tool) continue;
+    const [ax, ay] = w2s(...L.a), [bx, by] = w2s(...L.b), sel = L.l === ui.linkSel;
+    ctx.save(); ctx.lineCap = 'round'; ctx.setLineDash([s * 0.35, s * 0.25]);
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = Math.max(3, s * 0.2) + (sel ? 3 : 0); ctx.stroke();
+    ctx.strokeStyle = sel ? '#fff36b' : L.done ? 'rgba(80,220,110,.95)' : '#ffd23f'; ctx.lineWidth = Math.max(1.6, s * 0.1) + (sel ? 1.5 : 0); ctx.stroke();
+    ctx.restore();
+    if (s >= 10) { const mx = (ax + bx) / 2, my = (ay + by) / 2, r = Math.max(7, s * 0.3); ctx.beginPath(); ctx.arc(mx, my, r, 0, 7); ctx.fillStyle = sel ? '#fff36b' : '#222'; ctx.fill(); ctx.strokeStyle = L.done ? '#50dc6e' : '#ffd23f'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.font = `bold ${Math.round(r * 1.1)}px Tahoma,Arial,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = sel ? '#000' : '#fff'; ctx.fillText(String(L.i + 1), mx, my + 0.5); }
+  }
+}
+function drawLinkTool(ctx, s) {   // ferramenta "Ligar pinos": pinos clicáveis, pino de origem, linha elástica e o pino de destino
+  ctx.save();
+  ctx.setLineDash([2, 2]);
+  for (const c of S.comps) for (const p of pinsOf(c)) { const [px, py] = w2s(p.x, p.y); ctx.beginPath(); ctx.arc(px, py, s * 0.43, 0, 7); ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 2.6; ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.2; ctx.stroke(); }
+  ctx.setLineDash([]);
+  const from = ui.drag?.t === 'link' ? ui.drag.from : ui.linkFrom, hov = ui.hole && pinAtHole(ui.hole), ok = !!(hov && from && !samePin(from, hov));
+  const pos = pn => w2s(pn.p.x, pn.p.y);
+  if (from) {
+    const [fx, fy] = pos(from), tp = ok ? pos(hov) : ui.mouse;
+    if (tp) { ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(tp[0], tp[1]); ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.lineWidth = Math.max(4, s * 0.26); ctx.stroke(); ctx.strokeStyle = ok ? '#3ddc5a' : '#ffd23f'; ctx.lineWidth = Math.max(2.2, s * 0.14); if (!ok) ctx.setLineDash([s * 0.3, s * 0.2]); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.beginPath(); ctx.arc(fx, fy, s * 0.5, 0, 7); ctx.strokeStyle = '#ffee33'; ctx.lineWidth = 3; ctx.stroke(); ctx.beginPath(); ctx.arc(fx, fy, s * 0.2, 0, 7); ctx.fillStyle = '#ffee33'; ctx.fill();
+    tagAt(ctx, pinLabel(from), fx, fy - s * 0.72, '#ffe98a');
+  }
+  if (hov && !(from && samePin(from, hov))) { const [hx, hy] = pos(hov); ctx.beginPath(); ctx.arc(hx, hy, s * 0.5, 0, 7); ctx.strokeStyle = ok ? '#3ddc5a' : '#4de1ff'; ctx.lineWidth = 3; ctx.stroke(); tagAt(ctx, pinLabel(hov), hx, hy - s * 0.72, ok ? '#9dffb0' : '#c9f4ff'); }
+  ctx.restore();
 }
 function addWire(a, b) {
   if (a[0] === b[0] && a[1] === b[1]) return;
@@ -793,6 +879,15 @@ function down(e) {
   const hole = holeAt(px, py); ui.hole = hole;
   if (ui.tool === 'place') { if (ui.place && hole) placeAt(hole); return; }
   if (ui.tool === 'wire') { if (!hole) return; if (!ui.wireStart) ui.wireStart = hole; else { addWire(ui.wireStart, hole); ui.wireStart = null; } redraw(); return; }
+  if (ui.tool === 'link') {
+    const pin = hole && pinAtHole(hole), ln = !pin && hitLink(px, py);
+    if (pin) {
+      if (ui.linkFrom && !samePin(ui.linkFrom, pin)) { const f = ui.linkFrom; ui.linkFrom = null; addLinkFromPins(f, pin); }   // 2º clique
+      else { ui.linkSel = null; ui.drag = { t: 'link', from: pin, x0: px, y0: py, moved: false }; }                               // começa a arrastar
+    } else if (ln) { ui.linkSel = ln.l; ui.linkFrom = null; }
+    else { ui.linkSel = null; ui.linkFrom = null; }
+    updLinkBar(); redraw(); return;
+  }
   const hit = hitTest(px, py), add = e.shiftKey || e.ctrlKey;
   if (hit) { if (add) { ui.sel.has(hit) ? ui.sel.delete(hit) : ui.sel.add(hit); } else if (!ui.sel.has(hit)) ui.sel = new Set([hit]); startMove(snapHole(px, py)); }
   else { if (!add) ui.sel.clear(); ui.drag = { t: 'band', x0: px, y0: py, x1: px, y1: py, add }; }
@@ -806,6 +901,7 @@ function move(e) {
     const [hx, hy] = snapHole(px, py), dx = hx - d.start[0], dy = hy - d.start[1];
     if ((dx || dy || d.moved) && moveSel(dx, dy, d.orig)) { if (!d.moved) { d.moved = true; hist.u.push(d.pre); hist.r.length = 0; updUndo(); } g3.dirty = true; }
   } else if (d?.t === 'band') { d.x1 = px; d.y1 = py; }
+  else if (d?.t === 'link' && !d.moved && Math.hypot(px - d.x0, py - d.y0) > 6) d.moved = true;
   const [wx, wy] = ui.hole || [null, null];
   $('#st-pos').textContent = ui.hole ? `Coluna ${wx + 1} · Linha ${wy + 1}` : '';
   redraw();
@@ -813,6 +909,14 @@ function move(e) {
 function up(e) {
   const d = ui.drag; ui.drag = null; cv.style.cursor = '';
   if (d?.t === 'move' && d.moved) changed();
+  if (d?.t === 'link') {
+    const hole = e.type === 'pointercancel' ? null : holeAt(e.offsetX, e.offsetY), to = hole && pinAtHole(hole);
+    if (e.type === 'pointercancel') { /* cancelado */ }
+    else if (!d.moved) ui.linkFrom = d.from;                                   // clique simples: espera o 2º clique
+    else if (to && !samePin(d.from, to)) addLinkFromPins(d.from, to);          // arrastou e soltou noutro pino
+    else if (!to) say('Solte sobre um pino para anotar a ligação.', 4000);
+    updLinkBar();
+  }
   if (d?.t === 'band') {
     const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1), y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
     if (x1 - x0 > 3 || y1 - y0 > 3) {
@@ -847,10 +951,11 @@ cv.addEventListener('wheel', e => {
 
 function setTool(t) {
   ui.tool = t; if (t !== 'place') { ui.place = null; $$('.item.on').forEach(i => i.classList.remove('on')); } if (t !== 'wire') ui.wireStart = null;
-  $('#tSel').classList.toggle('on', t === 'select'); $('#tWire').classList.toggle('on', t === 'wire'); $('#wireOpts').hidden = t !== 'wire';
-  cv.style.cursor = t === 'select' ? '' : 'crosshair'; updChip(); say(''); redraw();
+  if (t !== 'link') { ui.linkFrom = null; ui.linkSel = null; }
+  $('#tSel').classList.toggle('on', t === 'select'); $('#tWire').classList.toggle('on', t === 'wire'); $('#tLink').classList.toggle('on', t === 'link'); $('#wireOpts').hidden = t !== 'wire';
+  cv.style.cursor = t === 'select' ? '' : 'crosshair'; updChip(); updLinkBar(); say(t === 'link' ? 'Ligar pinos: arraste de um pino até o outro (ou clique nos dois). Esc sai.' : '', 8000); redraw();
 }
-function startPlace(id) { ui.place = id; ui.mount = ui.mountPref[id] || DEFS[id].dm || null; ui.ghostRot = 0; ui.tool = 'place'; $('#tSel').classList.remove('on'); $('#tWire').classList.remove('on'); $('#wireOpts').hidden = true; cv.style.cursor = 'crosshair'; updChip(); redraw(); }
+function startPlace(id) { ui.place = id; ui.mount = ui.mountPref[id] || DEFS[id].dm || null; ui.ghostRot = 0; ui.tool = 'place'; ui.linkFrom = ui.linkSel = null; updLinkBar(); $('#tSel').classList.remove('on'); $('#tWire').classList.remove('on'); $('#tLink').classList.remove('on'); $('#wireOpts').hidden = true; cv.style.cursor = 'crosshair'; updChip(); redraw(); }
 function updChip() {
   const c = $('#placeChip'); c.hidden = ui.tool !== 'place';
   if (ui.place) {
@@ -890,11 +995,12 @@ document.addEventListener('keydown', e => {
   if (ctrl && (k === 'd' || k === 'D')) { e.preventDefault(); duplicateSel(); return; }
   if (ctrl && (k === 'a' || k === 'A')) { e.preventDefault(); ui.sel = new Set([...S.comps.map(c => c.id), ...S.wires.map(w => w.id)]); renderProps(); redraw(); return; }
   if (ctrl) return;
-  if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); deleteSel(); }
-  else if (k === 'Escape') { if (ui.tool !== 'select') setTool('select'); else { ui.sel.clear(); renderProps(); redraw(); } }
+  if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); if (ui.tool === 'link') { if (ui.linkSel) removeLink(ui.linkSel); } else deleteSel(); }
+  else if (k === 'Escape') { if (ui.tool === 'link' && (ui.linkFrom || ui.linkSel)) { ui.linkFrom = null; ui.linkSel = null; updLinkBar(); redraw(); } else if (ui.tool !== 'select') setTool('select'); else { ui.sel.clear(); renderProps(); redraw(); } }
   else if (k === 'r' || k === 'R') { if (ui.tool === 'place') { ui.ghostRot = (ui.ghostRot + 1) % 4; redraw(); } else rotateSel(); }
   else if (k === 'v' || k === 'V') setTool('select');
   else if (k === 'w' || k === 'W') setTool('wire');
+  else if (k === 'k' || k === 'K') setTool(ui.tool === 'link' ? 'select' : 'link');
   else if (k === 'n' || k === 'N') toggleNames();
   else if (k === 'b' || k === 'B') toggleFlip();
   else if (k === 'f' || k === 'F') fitView();
@@ -981,7 +1087,9 @@ $('#bColor').onchange = e => setBoard(S.board.cols, S.board.rows, e.target.value
 $('#pname').onchange = e => { S.name = e.target.value.trim() || 'Meu projeto'; changed(); };
 $('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
 $('#mountSel').onchange = e => { ui.mount = ui.mountPref[ui.place] = e.target.value; e.target.blur(); redraw(); };
-$('#tSel').onclick = () => setTool('select'); $('#tWire').onclick = () => setTool('wire');
+$('#tSel').onclick = () => setTool('select'); $('#tWire').onclick = () => setTool('wire'); $('#tLink').onclick = () => setTool(ui.tool === 'link' ? 'select' : 'link');
+$('#tLinks').onclick = () => { ui.showLinks = !ui.showLinks; $('#tLinks').classList.toggle('on', ui.showLinks); redraw(); };
+$('#lbTable').onclick = () => openLinks(); $('#lbGo').onclick = () => calcRoutes(); $('#lbDel').onclick = () => ui.linkSel && removeLink(ui.linkSel);
 $('#tNames').onclick = toggleNames; $('#tFlip').onclick = toggleFlip; $('#tFit').onclick = fitView;
 $('#wSide').onchange = e => ui.wireSide = e.target.value;
 $('#wCols').append(...Object.entries(WIRES).map(([n, hex]) => h('span', { class: 'sw' + (n === ui.wireCol ? ' on' : ''), style: `background:${hex}`, title: n, 'data-c': n, onclick: e => { ui.wireCol = n; $$('#wCols .sw').forEach(s => s.classList.toggle('on', s.dataset.c === n)); } })));
@@ -1002,7 +1110,7 @@ dd.onclick = e => {
   else if (a === 'save') download(S.name.replace(/[^\w\-]+/g, '_') + '.perfboard.json', new Blob([JSON.stringify(projectJSON(), null, 1)], { type: 'application/json' }));
   else if (a === 'example') { if ((S.comps.length || S.wires.length) && !confirm('Carregar o exemplo substitui o projeto atual. Continuar?')) return; loadProject(exemplo()); }
   else if (a === 'bom') openBom();
-  else if (a === 'png2d') { render2D(); cv.toBlob(b => download(S.name + '-2d.png', b)); }
+  else if (a === 'png2d') { ui.exporting = true; render2D(); cv.toBlob(b => download(S.name + '-2d.png', b)); ui.exporting = false; redraw(); }
   else if (a === 'png3d') capture3D();
 };
 $('#fileIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { loadProject(JSON.parse(await f.text())); say('Projeto aberto.'); } catch (err) { alert('Não consegui abrir o arquivo: ' + err.message); } };
@@ -1266,7 +1374,7 @@ function linkStatus(l, f) {
 function parseLinks(text) {
   const out = [];
   for (let line of text.split(/\r?\n/)) {
-    let note = ''; const hi = line.indexOf('#'); if (hi >= 0) { note = line.slice(hi + 1).trim(); line = line.slice(0, hi); }
+    let note = ''; const hm = /(^|[^.])#/.exec(line), hi = hm ? hm.index + hm[1].length : -1; if (hi >= 0) { note = line.slice(hi + 1).trim(); line = line.slice(0, hi); }   // “Q1.#2” é o pino 2, não uma observação
     line = line.trim(); if (!line || line.startsWith('//')) continue;
     const m = /^(.*?)\s*(?:<->|->|→|=>|—>|=)\s*(.*)$/.exec(line); let a, b;
     if (m) { a = m[1].trim(); b = m[2].trim(); } else { const p = line.split(/\s+/); if (p.length !== 2) { a = line; b = ''; } else [a, b] = p; }
@@ -1600,7 +1708,7 @@ function boardTexture(top) {
   c.fillStyle = bs.base; c.fillRect(0, 0, cvs.width, cvs.height);
   for (let r = 0; r < rows; r++) for (let x = 0; x < cols; x++) {
     const px = (x + 0.9) * q, py = (r + 0.9) * q;
-    if (!top) { c.fillStyle = bs.pad; c.beginPath(); c.arc(px, py, q * 0.36, 0, 7); c.fill(); }
+    if (!top) { c.fillStyle = COBRE; c.beginPath(); c.arc(px, py, q * 0.36, 0, 7); c.fill(); c.strokeStyle = COBRE_BORDA; c.lineWidth = Math.max(1, q * 0.03); c.stroke(); }
     c.fillStyle = bs.hole; c.beginPath(); c.arc(px, py, q * 0.19, 0, 7); c.fill();
     if (top) { c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = q * 0.05; c.beginPath(); c.arc(px, py, q * 0.22, 0, 7); c.stroke(); }
   }
@@ -1722,7 +1830,7 @@ window.addEventListener('beforeunload', () => lsSet(LS.proj, projectJSON()));
 buildLib(); syncBoardUI(); renderProps(); updUndo(); updCounts();
 try { const o = lsGet(LS.proj); if (o && o.board) loadProject(o); } catch (e) { console.warn('projeto salvo ilegível', e); }
 resize2D(); init3D(); redraw();
-window.PB = { get S() { return S; }, DEFS, ui, view, g3, startPlace, placeAt, setTool, addWire, loadProject, exemplo, setView, fitView, effDef, buildPlan, resolveSpec, openLinks, openPlan, applyPlan, PLAN, cycleMount, bodyCells, badJumperEnds };
+window.PB = { get S() { return S; }, DEFS, ui, view, g3, startPlace, placeAt, setTool, addWire, loadProject, exemplo, setView, fitView, effDef, buildPlan, resolveSpec, openLinks, openPlan, applyPlan, PLAN, cycleMount, bodyCells, badJumperEnds, pinAtHole, pinSpec, linkLines, updLinkBar };
 </script>
 </body>
 </html>
