@@ -1,0 +1,7 @@
+{
+  "title": "Planejador de placa perfurada",
+  "description": "Monte o layout de projetos em placas perfuradas (perfboard): biblioteca de componentes, componentes personalizados, fios e visão 3D.",
+  "icon": "🟩",
+  "order": 5,
+  "category": "Eletrônica"
+}
