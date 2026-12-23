@@ -169,7 +169,8 @@ $("geo").onclick = () => navigator.geolocation?.getCurrentPosition(p => { $("lat
 // ---------- SatDump e galeria ----------
 async function satdump() {
   const t = await (await fetch("/api/sdr/tools")).json(), ok = t.tools.satdump.ok;
-  $("satdumpState").innerHTML = ok ? "✔ SatDump pronto — as passagens gravadas viram imagens automaticamente." :
+  $("satdumpState").innerHTML = ok ? "✔ SatDump pronto — as passagens gravadas viram imagens automaticamente." : t.windows === false ?
+    "Para transformar as gravações em imagens falta o SatDump no computador da Toolbox (Linux): <code>sudo apt install satdump</code> (Debian 13 ou mais novo). Depois recarregue esta página." :
     `Para transformar as gravações em imagens é preciso o SatDump portátil (~100 MB). <button class="local-only" id="getSd">⬇ Baixar SatDump</button>`;
   if (!ok && $("getSd")) $("getSd").onclick = async () => { $("getSd").disabled = true; const { id } = await post("/api/sdr/install", { name: "satdump" }); await sdr.waitJob(id, $("getSd")); satdump(); };
 }

@@ -54,7 +54,7 @@ Para iniciar junto com o Windows: `Win + R` → `shell:startup` → cole ali um 
 
 - **Driver (uma vez):** o RTL-SDR precisa do driver WinUSB no Windows — a página de qualquer ferramenta de rádio tem o botão para baixar e abrir o **Zadig** (*Options › List All Devices* → *Bulk-In, Interface (Interface 0)* → *WinUSB* → *Replace Driver*). É a única coisa instalada no sistema.
 - **Programas portáteis** (baixados para `runtime\` quando você clica): rtl-sdr (`rtl_tcp`), rtl_433 e SatDump.
-- **Linux / Servidor Casa:** `sudo apt install rtl-sdr rtl-433` e o usuário da Toolbox no grupo `plugdev` (no Servidor Casa, `sudo painel-atualizar` faz isso). Zadig e o botão de baixar são só do Windows.
+- **Linux / Servidor Casa:** `sudo apt install rtl-sdr rtl-433 satdump` (o SatDump só existe do Debian 13 em diante) e o usuário da Toolbox no grupo `plugdev` (no Servidor Casa, `sudo painel-atualizar` faz isso). Zadig e o botão de baixar são só do Windows.
 - **Computador fraco (Atom etc.):** o miolo do rádio roda em WebAssembly (`lib/sdr/native/dsp.c`, já compilado; `build.sh` só para quem mudar o C). A página mostra quanto do processador o servidor está usando e o som tem prioridade: primeiro caem os quadros do espectro e, se não bastar, a taxa passa sozinha para 1,024 MS/s (dá para voltar em *Ajustes avançados*).
 - **Um dongle, uma faixa por vez** (~2,4 MHz): as ferramentas compartilham o rádio — abrir uma re-sintoniza; todos que estão vendo acompanham.
 - **Modo demonstração:** sem dongle, um simulador gera sinais de teste (FM, aviação, APRS, DTMF, controle 433, ADS-B, satélite, TV, WWV).
