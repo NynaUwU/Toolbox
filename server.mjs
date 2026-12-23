@@ -201,7 +201,7 @@ app.get("/win/update.ps1", (req, res) => {
 });
 
 // ---------- Rádio SDR ----------
-app.get("/api/sdr/tools", (req, res) => res.json({ tools: sdrInstall.status(), demo: Boolean(readConfig().sdrDemo), device: hub.device }));
+app.get("/api/sdr/tools", (req, res) => res.json({ tools: sdrInstall.status(), windows: process.platform === "win32", demo: Boolean(readConfig().sdrDemo), device: hub.device }));
 app.post("/api/sdr/install", access.localOnly, (req, res) => {
   const name = String(req.body?.name || "");
   const job = createJob("sdr-install", `Baixar ${name}`);

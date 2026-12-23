@@ -16,6 +16,8 @@ const LUT = (() => {
   }
   return out;
 })();
+// a mesma paleta como pixels prontos (ABGR): pinta a linha da cascata de uma vez
+const LUT32 = Uint32Array.from({ length: 256 }, (_, i) => (0xff000000 | (LUT[i * 3 + 2] << 16) | (LUT[i * 3 + 1] << 8) | LUT[i * 3]) >>> 0);
 
 const CSS = `
 .sdr { display: flex; flex-direction: column; gap: 6px; }
@@ -44,7 +46,10 @@ export class SdrPanel {
     this.root = root; this.opt = opt; this.state = null; this.device = {}; this.center = 0; this.rate = 2048000;
     this.dbMin = opt.dbMin ?? -100; this.dbMax = opt.dbMax ?? -20; this.listen = false; this.vol = 0.8; this.autoDone = false; this.autoFrames = 0;
     if (!document.getElementById("sdr98-css")) { const st = document.createElement("style"); st.id = "sdr98-css"; st.textContent = CSS; document.head.append(st); }
+    this.lead = 0.25; this.frame = null; this.gap = 0; this.slow = 15; // folga do som (s) · quadro à espera · espaço entre quadros (ms)
     this.render(); this.connect();
+    // página escondida: o servidor para de mandar imagem e o som continua
+    document.addEventListener("visibilitychange", () => this.send({ cmd: "view", on: !document.hidden }));
   }
 
   render() {
@@ -59,6 +64,7 @@ export class SdrPanel {
         <select data-r="step" title="Passo">${STEPS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
         ${o.presets ? `<select data-r="preset" title="Frequências prontas"><option value="">Frequências…</option>${o.presets.map((p, i) => p.group ? `<optgroup label="${esc(p.group)}">` : `<option value="${i}">${esc(p.label)}</option>`).join("")}</select>` : ""}
         <span style="flex:1"></span>
+        <span class="sdr-status muted" data-r="load" title="Quanto o servidor usa de um núcleo para o rádio. Perto de 100% o som falha: baixe a Taxa em Ajustes avançados."></span>
         <span class="sdr-status" data-r="status">conectando…</span>
       </div>
       <div class="sdr-scope sunken-panel"><canvas class="spec" data-r="spec"></canvas><canvas class="wf" data-r="wf"></canvas><div class="sdr-hover" data-r="hover"></div></div>
@@ -118,7 +124,9 @@ export class SdrPanel {
       c.addEventListener("mouseleave", () => { $("hover").textContent = ""; });
       c.addEventListener("wheel", e => { e.preventDefault(); this.setFreq(this.tuned() + (e.deltaY < 0 ? 1 : -1) * +$("step").value); }, { passive: false });
     }
-    addEventListener("resize", () => this.sizeCanvases());
+    // medir o tamanho a cada quadro obriga o navegador a refazer o layout: só quando muda de verdade
+    if (window.ResizeObserver) new ResizeObserver(() => this.sizeCanvases()).observe(this.spec);
+    else addEventListener("resize", () => this.sizeCanvases());
     this.sizeCanvases();
   }
 
@@ -157,6 +165,7 @@ export class SdrPanel {
       this.$("status").textContent = "conectado ao servidor…";
       if (this.opt.profile) this.tune({ ...this.opt.profile });
       if (this.listen) this.send({ cmd: "audio", on: true });
+      if (document.hidden) this.send({ cmd: "view", on: false });
     };
     ws.onclose = () => { this.$("status").innerHTML = '<b class="bad">● desconectado</b> — tentando de novo…'; setTimeout(() => this.connect(), 2500); };
     ws.onmessage = e => (typeof e.data === "string" ? this.onJson(JSON.parse(e.data)) : this.onBinary(e.data));
@@ -165,7 +174,8 @@ export class SdrPanel {
 
   onJson(m) {
     if (m.type === "state") {
-      this.state = m.state; this.device = m.device; this.rec = m.rec;
+      this.state = m.state; this.device = m.device; this.rec = m.rec; this.audioRate = m.audioRate;
+      if (m.device.status !== "conectado") this.$("load").textContent = "";
       const $ = this.$;
       if ($("mode") && !$("mode").options.length) $("mode").innerHTML = Object.entries(m.modes).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
       if ($("mode")) $("mode").value = m.state.mode;
@@ -180,7 +190,8 @@ export class SdrPanel {
       $("recInfo").textContent = recs.length ? `● gravando — ${recs.join(" · ")}` : "";
       this.renderSetup(d);
       this.opt.onState?.(m);
-    } else if (m.type === "event") this.opt.onEvent?.(m.ev);
+    } else if (m.type === "load") this.$("load").textContent = `servidor ${m.load}%${m.fps < 20 ? ` · imagem reduzida (${m.fps}/s)` : ""} ·`;
+    else if (m.type === "event") this.opt.onEvent?.(m.ev);
     else if (m.type === "planes") this.opt.onPlanes?.(m.list);
   }
 
@@ -195,9 +206,9 @@ export class SdrPanel {
       ? `🧪 <b>Modo demonstração</b>: sinais simulados (FM 98,5/100,1 · aviação 118,1 · APRS 145,825 · DTMF 146,52 · controle 433,92 · ADS-B 1090 · satélite 137,9 · TV 55,25 · WWV 10 MHz). <button class="local-only" data-a="demo-off">Usar o RTL-SDR de verdade</button>`
       : `<b>📡 Configurar o RTL-SDR</b>${d.error ? `<p class="error">${esc(d.error)}</p>` : ""}
         <ol>
-          <li><b>Driver (uma vez):</b> o Windows precisa do driver WinUSB para o dongle — é a única coisa instalada no sistema.
+          ${t.windows === false ? `<li><b>Programas do rádio</b>, no computador da Toolbox (Linux): <code>sudo apt install rtl-sdr rtl-433</code> e o usuário da Toolbox no grupo <code>plugdev</code>. No Servidor Casa, <code>sudo painel-atualizar</code> faz os dois. ${Object.entries(t.tools).filter(([k]) => k !== "zadig").map(([, v]) => `${esc(v.label)} ${v.ok ? "✔" : "✖"}`).join(" · ")}</li>` : `<li><b>Driver (uma vez):</b> o Windows precisa do driver WinUSB para o dongle — é a única coisa instalada no sistema.
             <button class="local-only" data-a="zadig">Baixar e abrir o Zadig</button> → menu <i>Options › List All Devices</i> → escolha <i>Bulk-In, Interface (Interface 0)</i> → <i>WinUSB</i> → <i>Replace Driver</i>.</li>
-          <li><b>Programas do rádio (portáteis):</b> ${Object.entries(t.tools).filter(([k]) => k !== "zadig").map(([k, v]) => `${esc(v.label)} ${v.ok ? "✔" : `<button class="local-only" data-a="install:${k}">⬇ Baixar</button>`}`).join(" · ")}</li>
+          <li><b>Programas do rádio (portáteis):</b> ${Object.entries(t.tools).filter(([k]) => k !== "zadig").map(([k, v]) => `${esc(v.label)} ${v.ok ? "✔" : `<button class="local-only" data-a="install:${k}">⬇ Baixar</button>`}`).join(" · ")}</li>`}
           <li>Conecte o dongle e recarregue a página.</li>
         </ol>
         <button class="local-only" data-a="demo-on">🧪 Ver em modo demonstração (sem dongle)</button>
@@ -222,24 +233,37 @@ export class SdrPanel {
     const t = new Uint8Array(buf, 0, 1)[0];
     if (t === 1) {
       const dv = new DataView(buf); this.center = dv.getFloat64(8, true); this.rate = dv.getFloat64(16, true);
-      this.draw(new Float32Array(buf, 24));
+      this.queueDraw(new Float32Array(buf, 24));
     } else if (t === 2) this.playAudio(new DataView(buf).getFloat32(4, true), new Int16Array(buf, 8));
     else if (t === 3) { const dv = new DataView(buf); this.opt.onTv?.(dv.getUint16(2, true), dv.getUint16(4, true), new Uint8Array(buf, 8)); }
   }
 
   // ---------- desenho ----------
-  draw(db) {
-    this.sizeCanvases();
-    // escala automática nos primeiros quadros (piso de ruído = mediana; topo = pico + margem)
-    if (!this.autoDone && ++this.autoFrames > 5) {
-      const sorted = Float32Array.from(db).sort(), floor = sorted[Math.floor(sorted.length / 2)], peak = sorted[sorted.length - 1];
-      this.dbMin = Math.round(floor - 8); this.dbMax = Math.round(Math.max(peak + 5, floor + 40));
-      this.$("ref").value = this.dbMax; this.$("rng").value = this.dbMax - this.dbMin; this.autoDone = true;
-    }
-    const sc = this.spec, g = sc.getContext("2d"), W = sc.width, H = sc.height, n = db.length;
-    const lo = this.dbMin, hi = this.dbMax, y = v => H - ((v - lo) / (hi - lo)) * H;
+  /** Só o quadro mais novo é desenhado. Se o aparelho demora para atender o pedido de desenho (processador cheio),
+      a página espaça os quadros sozinha, até 5 por segundo: o que sobra é do som. */
+  queueDraw(db) {
+    const pending = this.frame; this.frame = db;
+    if (pending) return;
+    const ask = performance.now(), wait = this.gap - (ask - (this.lastDraw || 0));
+    const paint = asked => {
+      const t0 = performance.now(), late = t0 - asked; this.lastDraw = t0;
+      const f = this.frame; this.frame = null; this.draw(f);
+      const cost = late + (performance.now() - t0);        // espera + desenho: ~15 ms num aparelho folgado
+      this.slow += 0.15 * (cost - this.slow);
+      if (this.slow > 45) { this.gap = Math.min(200, Math.max(100, this.gap * 1.5)); this.slow = 30; }
+      else if (this.gap && this.slow < 18) { this.gap = this.gap <= 100 ? 0 : this.gap / 1.5; this.slow = 30; }
+    };
+    const go = () => { const t = performance.now(); requestAnimationFrame(() => paint(t)); };
+    wait > 5 ? setTimeout(go, wait) : go();
+  }
+  /** Fundo com a grade e os números: só muda ao trocar de frequência, taxa, escala ou tamanho. */
+  grid(W, H, lo, hi) {
+    const key = [W, H, lo, hi, this.center, this.rate].join();
+    if (this.gridKey === key) return this.gridCanvas;
+    this.gridKey = key;
+    const c = this.gridCanvas ||= document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d", { alpha: false }), y = v => H - ((v - lo) / (hi - lo)) * H;
     g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-    // grade de frequência
     g.strokeStyle = "#1a3a1a"; g.fillStyle = "#6c6"; g.font = "10px Tahoma"; g.lineWidth = 1;
     const span = this.rate, stepHz = [1e3, 5e3, 1e4, 2.5e4, 5e4, 1e5, 2.5e5, 5e5, 1e6].find(s => span / s <= 10) || 1e6;
     const f0 = this.center - span / 2;
@@ -248,27 +272,36 @@ export class SdrPanel {
       g.fillText((f / 1e6).toFixed(stepHz < 1e5 ? 3 : 2), x + 2, H - 3);
     }
     for (let v = Math.ceil(lo / 10) * 10; v <= hi; v += 10) { const yy = y(v); g.beginPath(); g.moveTo(0, yy + 0.5); g.lineTo(W, yy + 0.5); g.stroke(); g.fillText(v, 2, yy - 2); }
+    return c;
+  }
+  draw(db) {
+    // escala automática nos primeiros quadros (piso de ruído = mediana; topo = pico + margem)
+    if (!this.autoDone && ++this.autoFrames > 5) {
+      const sorted = Float32Array.from(db).sort(), floor = sorted[Math.floor(sorted.length / 2)], peak = sorted[sorted.length - 1];
+      this.dbMin = Math.round(floor - 8); this.dbMax = Math.round(Math.max(peak + 5, floor + 40));
+      this.$("ref").value = this.dbMax; this.$("rng").value = this.dbMax - this.dbMin; this.autoDone = true;
+    }
+    const sc = this.spec, g = sc.getContext("2d"), W = sc.width, H = sc.height, n = db.length;
+    const lo = this.dbMin, hi = this.dbMax, y = v => H - ((v - lo) / (hi - lo)) * H, span = this.rate;
+    g.lineWidth = 1; g.drawImage(this.grid(W, H, lo, hi), 0, 0);
     // canal sintonizado (faixa de banda)
     if (this.state) {
       const bw = this.state.bw || 12500, xc = ((this.state.vfo + span / 2) / span) * W, xw = Math.max(2, (bw / span) * W);
       g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(xc - xw / 2, 0, xw, H);
       g.strokeStyle = "#f33"; g.beginPath(); g.moveTo(xc + 0.5, 0); g.lineTo(xc + 0.5, H); g.stroke();
-      const lvl = Math.max(0, Math.min(100, (this.levelDb(db, xc / W, xw / W) - lo) / (hi - lo) * 100));
-      this.$("lvl").style.width = lvl + "%";
+      const lvl = Math.round(Math.max(0, Math.min(100, (this.levelDb(db, xc / W, xw / W) - lo) / (hi - lo) * 100)));
+      if (lvl !== this.lvl) { this.lvl = lvl; this.$("lvl").style.width = lvl + "%"; }
     }
     // traço do espectro
     g.beginPath(); g.strokeStyle = "#ffff60"; g.fillStyle = "rgba(255,255,96,0.15)";
     for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * W; i ? g.lineTo(x, y(db[i])) : g.moveTo(x, y(db[i])); }
-    g.stroke(); g.lineTo(W, H); g.lineTo(0, H); g.fill();
+    g.stroke(); if (!this.gap) { g.lineTo(W, H); g.lineTo(0, H); g.fill(); } // o preenchimento é o mais caro: só com folga
     // cascata: desloca 1 linha e pinta a nova no topo
     const wc = this.wf, wg = wc.getContext("2d"), WW = wc.width, WH = wc.height;
     wg.drawImage(wc, 0, 0, WW, WH - 1, 0, 1, WW, WH - 1);
-    const row = wg.createImageData(WW, 1);
-    for (let x = 0; x < WW; x++) {
-      const v = db[Math.min(n - 1, Math.floor((x / WW) * n))], k = Math.max(0, Math.min(255, Math.round(((v - lo) / (hi - lo)) * 255)));
-      row.data[x * 4] = LUT[k * 3]; row.data[x * 4 + 1] = LUT[k * 3 + 1]; row.data[x * 4 + 2] = LUT[k * 3 + 2]; row.data[x * 4 + 3] = 255;
-    }
-    wg.putImageData(row, 0, 0);
+    if (this.row?.width !== WW) { this.row = wg.createImageData(WW, 1); this.row32 = new Uint32Array(this.row.data.buffer); }
+    for (let x = 0; x < WW; x++) this.row32[x] = LUT32[Math.max(0, Math.min(255, Math.round(((db[Math.min(n - 1, Math.floor((x / WW) * n))] - lo) / (hi - lo)) * 255)))];
+    wg.putImageData(this.row, 0, 0);
     this.opt.onSpectrum?.(db, this.center, this.rate);
   }
   levelDb(db, c, w) { const n = db.length, a = Math.max(0, Math.floor((c - w / 2) * n)), b = Math.min(n - 1, Math.ceil((c + w / 2) * n)); let m = -200; for (let i = a; i <= b; i++) m = Math.max(m, db[i]); return m; }
@@ -276,19 +309,41 @@ export class SdrPanel {
   // ---------- áudio ----------
   async toggleListen() {
     this.listen = !this.listen;
-    if (this.listen && !this.ctx) { this.ctx = new AudioContext(); this.gainNode = this.ctx.createGain(); this.gainNode.gain.value = this.vol; this.gainNode.connect(this.ctx.destination); this.next = 0; }
+    if (this.listen && !this.ctx) {
+      // na mesma taxa do som que chega: o navegador converte tudo de uma vez, sem emenda entre um bloco e outro
+      try { this.ctx = new AudioContext(this.audioRate ? { sampleRate: this.audioRate } : {}); } catch { this.ctx = new AudioContext(); }
+      this.gainNode = this.ctx.createGain(); this.gainNode.gain.value = this.vol; this.gainNode.connect(this.ctx.destination); this.next = 0;
+    }
     if (this.ctx?.state === "suspended") await this.ctx.resume();
+    this.next = 0;                                         // parar e voltar não é falha: começa com a folga normal
     this.send({ cmd: "audio", on: this.listen });
     this.$("listen").classList.toggle("on", this.listen); this.$("listen").textContent = this.listen ? "🔇 Parar" : "🔊 Ouvir";
   }
+  /** Converte para a taxa da placa de som quando ela não aceita a do rádio, lembrando o fim do bloco anterior (sem estalo). */
+  resample(rate, pcm) {
+    const out = this.ctx.sampleRate, n = pcm.length;
+    if (Math.abs(out - rate) < 0.5) { const x = new Float32Array(n); for (let i = 0; i < n; i++) x[i] = pcm[i] / 32768; return x; }
+    if (this.rsRate !== rate) { this.rsRate = rate; this.rsTail = new Float32Array(3); this.rsPos = 1; }
+    const src = new Float32Array(3 + n); src.set(this.rsTail); for (let i = 0; i < n; i++) src[i + 3] = pcm[i] / 32768;
+    const step = rate / out, x = new Float32Array(Math.max(0, Math.ceil((n + 1 - this.rsPos) / step))); let p = this.rsPos, m = 0;
+    for (; p < n + 1 && m < x.length; p += step) {         // interpolação cúbica (Hermite de 4 pontos)
+      const k = Math.floor(p), f = p - k, a = src[k - 1], b = src[k], c = src[k + 1], d = src[k + 2];
+      x[m++] = b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
+    }
+    this.rsTail = src.slice(n); this.rsPos = p - n;
+    return x.subarray(0, m);
+  }
   playAudio(rate, pcm) {
     if (!this.listen || !this.ctx) return;
-    const buf = this.ctx.createBuffer(1, pcm.length, rate), ch = buf.getChannelData(0);
-    for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
-    const now = this.ctx.currentTime;
-    if (this.next < now + 0.05 || this.next > now + 0.6) this.next = now + 0.12; // re-sincroniza se atrasar/adiantar demais
+    const x = this.resample(rate, pcm); if (!x.length) return;
+    const out = this.ctx.sampleRate, now = this.ctx.currentTime;
+    if (this.next < now + 0.005) {                         // a fila secou: recomeça com mais folga (até 1,2 s)
+      if (this.next) this.lead = Math.min(1.2, this.lead * 1.5);
+      this.next = Math.ceil((now + this.lead) * out) / out;
+    } else if (this.next > now + this.lead + 1) return;    // chegou uma rajada atrasada: descarta em vez de tocar por cima
+    const buf = this.ctx.createBuffer(1, x.length, out); buf.getChannelData(0).set(x);
     const src = this.ctx.createBufferSource(); src.buffer = buf; src.connect(this.gainNode); src.start(this.next);
-    this.next += buf.duration;
+    this.next += x.length / out;
   }
 
   // ---------- capturas ----------
