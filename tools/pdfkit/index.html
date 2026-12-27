@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDFKit</title>
+<link rel="stylesheet" href="/vendor/98/98.css"><link rel="stylesheet" href="/assets/tool98.css"><script src="/assets/remote.js"></script>
+<style>
+  html, body { height: 100%; }
+  body { display: grid; grid-template-columns: minmax(0, 1fr) 286px; grid-template-rows: auto minmax(0, 1fr) auto; gap: 6px; padding: 6px; overflow: hidden; }
+  button { min-width: 0; padding: 0 9px; }
+  #bar { grid-column: 1 / -1; } .sepv { width: 2px; align-self: stretch; border-left: 1px solid #808080; border-right: 1px solid #fff; }
+  #work { position: relative; min-height: 0; overflow-y: auto; background: #fff; padding: 10px; user-select: none; box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a; }
+  #work.over { background: #dfe6ff; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w, 132px), 1fr)); gap: 12px 10px; }
+  #empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 20px; }
+  #empty .big { font-size: 18px; }
+  .pg { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px 4px; border: 1px solid transparent; cursor: grab; min-width: 0; outline-offset: -1px; }
+  .pg:hover { background: #eef1fb; } .pg.sel { background: #c9d5f7; border-color: #000080; } .pg.drag { opacity: .35; } .pg:focus-visible { outline: 1px dotted #000; }
+  .pg .th { height: calc(var(--w, 132px) * 1.3); width: 100%; display: flex; align-items: center; justify-content: center; }
+  .pg canvas { max-width: 100%; max-height: 100%; background: #fff; border: 1px solid #808080; box-shadow: 2px 2px 0 #0003; }
+  .pg .ph { width: 70%; height: 90%; border: 1px dashed #a0a0a0; display: flex; align-items: center; justify-content: center; color: #707070; }
+  .pg .n { font-weight: bold; } .pg .src { width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #444; font-size: 10px; border-bottom: 3px solid var(--c, #ccc); padding-bottom: 1px; }
+  .pg .chk { position: absolute; left: 6px; top: 6px; width: 15px; height: 15px; background: #fff; border: 1px solid #404040; font: bold 12px/13px Arial; text-align: center; } .pg.sel .chk { background: #000080; color: #fff; } .pg.sel .chk::after { content: "✓"; }
+  .pg .see { position: absolute; right: 5px; top: 5px; padding: 0 5px; min-height: 0; height: 18px; opacity: 0; } .pg:hover .see, .pg .see:focus-visible { opacity: 1; } @media (hover: none) { .pg .see { opacity: 1; } }
+  #mark { position: absolute; width: 4px; background: #c00000; z-index: 3; pointer-events: none; } #ghost { position: fixed; z-index: 9; background: #ffffe1; border: 1px solid #000; padding: 3px 8px; pointer-events: none; font-weight: bold; }
+  #side { min-height: 0; overflow-y: auto; } #side fieldset { margin: 0 0 6px; } #side .o { margin: 6px 0; } #side .in { margin: 4px 0 8px 20px; } #side .in .row { margin-top: 4px; }
+  #side input[type=text] { width: 100%; }
+  .status-bar { grid-column: 1 / -1; margin: 0; }
+  dialog { padding: 0; border: 0; background: transparent; width: min(900px, 96vw); } dialog::backdrop { background: #0008; }
+  #big { background: #808080; height: 76vh; overflow: auto; text-align: center; padding: 10px; } #big canvas { background: #fff; max-width: 100%; }
+  @media (max-width: 760px) { body { display: flex; flex-direction: column; overflow: auto; height: auto; } #work { height: 62vh; flex: none; } #side { overflow: visible; } }
+</style>
+</head><body>
+<div id="bar" class="row">
+  <button id="add" class="default">Adicionar PDF ou fotos…</button><input type="file" id="file" accept="application/pdf,.pdf,image/*" multiple hidden>
+  <button id="blank" title="Coloca uma página vazia depois da seleção (ou no fim)">Página em branco</button>
+  <span class="sepv"></span>
+  <button id="undo" title="Ctrl+Z">Desfazer</button><button id="redo" title="Ctrl+Y">Refazer</button>
+  <span class="sepv"></span>
+  <select id="pick" aria-label="Selecionar páginas"><option value="">Selecionar…</option><option value="all">Todas</option><option value="none">Nenhuma</option><option value="odd">Ímpares</option><option value="even">Pares</option><option value="inv">Inverter seleção</option></select>
+  <input type="text" id="range" placeholder="ou páginas: 1-3, 8" aria-label="Selecionar por número" style="width:120px">
+  <span class="sepv"></span>
+  <button id="rl" data-need title="Girar para a esquerda">⟲ Girar</button><button id="rr" data-need title="Girar para a direita (R)">⟳ Girar</button>
+  <button id="dup" data-need>Duplicar</button><button id="first" data-need title="Leva para o começo">⇤ Começo</button><button id="last" data-need title="Leva para o fim">Fim ⇥</button><button id="del" data-need title="Delete">Apagar</button>
+  <span style="flex:1"></span><label for="size">Miniaturas:</label><input type="range" id="size" min="90" max="260" step="10" style="width:90px">
+</div>
+
+<div id="work" tabindex="-1"><div id="empty"><div class="big">Arraste PDFs e fotos para cá</div><div>ou clique em <b>Adicionar PDF ou fotos…</b></div><div class="muted">Tudo acontece neste aparelho: nenhum arquivo é enviado para a internet nem para a Toolbox.</div></div><div id="grid" role="list"></div><div id="mark" hidden></div></div>
+
+<div id="side">
+  <fieldset><legend>Salvar como</legend>
+    <label for="name">Nome do arquivo:</label><input type="text" id="name" value="documento" spellcheck="false">
+    <div class="o"><input type="radio" name="out" id="o1" value="one" checked><label for="o1">Um PDF com todas as páginas</label></div>
+    <div class="o"><input type="radio" name="out" id="o2" value="sel"><label for="o2">Um PDF só com as selecionadas</label></div>
+    <div class="o"><input type="radio" name="out" id="o3" value="split"><label for="o3">Dividir em vários PDFs</label></div>
+    <div class="in" id="splitBox" hidden><select id="splitBy" class="wide" aria-label="Como dividir"><option value="1">Cada página vira um arquivo</option><option value="n">A cada N páginas</option><option value="r">Por intervalos</option></select>
+      <div class="row" id="nBox" hidden><label for="every">Páginas por arquivo:</label><input type="number" id="every" min="1" value="2" style="width:56px"></div>
+      <div id="rBox" hidden style="margin-top:4px"><input type="text" id="parts" placeholder="1-3, 4-10, 11-" aria-label="Intervalos"><p class="muted">Cada trecho entre vírgulas vira um arquivo.</p></div></div>
+    <div class="o"><input type="radio" name="out" id="o4" value="img"><label for="o4">Imagens, uma por página</label></div>
+    <div class="in" id="imgBox" hidden><div class="row"><select id="fmt" aria-label="Formato"><option value="jpg">JPG</option><option value="png">PNG</option></select><select id="dpi" aria-label="Qualidade"><option value="96">tela (96 dpi)</option><option value="150" selected>boa (150 dpi)</option><option value="300">impressão (300 dpi)</option></select></div></div>
+  </fieldset>
+  <fieldset><legend>Opções</legend>
+    <div><input type="checkbox" id="num"><label for="num">Numerar as páginas</label></div>
+    <div class="in" id="numBox" hidden><div class="row"><select id="pos" aria-label="Posição"><option value="bc">embaixo, no centro</option><option value="br">embaixo, à direita</option><option value="tr">em cima, à direita</option></select></div><div class="row"><label for="from">Começar em:</label><input type="number" id="from" value="1" min="0" style="width:56px"></div><div style="margin-top:6px"><input type="checkbox" id="tot"><label for="tot">Mostrar o total (1 / 12)</label></div></div>
+    <div style="margin-top:6px"><input type="checkbox" id="mk"><label for="mk">Marca d'água</label></div>
+    <div class="in" id="mkBox" hidden><input type="text" id="mkText" value="CÓPIA" maxlength="60" aria-label="Texto da marca d'água"></div>
+    <div style="margin-top:6px"><input type="checkbox" id="slim"><label for="slim" title="Bom para documentos escaneados e fotos">Reduzir o tamanho</label></div>
+    <div class="in" id="slimBox" hidden><select id="slimDpi" class="wide" aria-label="Qualidade da redução"><option value="100">Menor arquivo (100 dpi)</option><option value="150" selected>Equilibrado (150 dpi)</option><option value="200">Mais nítido (200 dpi)</option></select><p class="muted">As páginas viram imagem: o texto deixa de ser selecionável.</p></div>
+    <div class="row" style="margin-top:8px"><label for="fit">Fotos novas:</label><select id="fit" style="flex:1;min-width:0"><option value="a4">numa folha A4</option><option value="own">página do tamanho da foto</option></select></div>
+  </fieldset>
+  <button id="save" class="default" style="width:100%;height:32px;font-weight:bold" disabled>Salvar</button>
+  <div id="prog" class="progress-indicator segmented" style="margin-top:6px" hidden><span class="progress-indicator-bar" id="bar2" style="width:0"></span></div>
+  <p id="msg" role="status" style="margin-top:6px;user-select:text"></p>
+</div>
+
+<div class="status-bar"><p class="status-bar-field" id="s1">Nenhuma página</p><p class="status-bar-field" id="s2">Clique para selecionar · arraste para mudar a ordem</p></div>
+
+<dialog id="dlg"><div class="window"><div class="title-bar"><div class="title-bar-text" id="dT">Página</div><div class="title-bar-controls"><button aria-label="Close" id="dX"></button></div></div>
+  <div class="window-body"><div id="big"><canvas id="bigC"></canvas></div><div class="row" style="justify-content:center;margin-top:8px"><button id="dP">◀ Anterior</button><button id="dR">⟳ Girar</button><button id="dN">Próxima ▶</button></div></div></div></dialog>
+
+<script src="/vendor/pdf/pdf-lib.min.js"></script><script type="module" src="app.js"></script>
+</body></html>

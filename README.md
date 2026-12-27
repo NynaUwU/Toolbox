@@ -17,6 +17,7 @@ Central pessoal de ferramentas que roda **só no seu computador** (http://localh
 | 🎬 Editor de vídeo | Linha do tempo com trechos (manter ou remover), recorte de área (16:9, 9:16, 1:1…), girar, reduzir, tirar áudio, salvar quadro como imagem; exporta MP4, WEBM, GIF ou MP3 | ffmpeg |
 | 📼 YouTube Downloader | Vários links (um por linha) em fila; playlists abrem uma janela para escolher os vídeos → MP3, M4A, WAV, MP4, WEBM | yt-dlp + ffmpeg |
 | 🔁 Conversor de arquivos | Word ↔ PDF, vídeo ↔ áudio, GIF ↔ vídeo, PNG/JPG/WEBP/BMP/TIFF/ICO, planilhas, apresentações | ffmpeg + Office ou LibreOffice portátil |
+| 📑 PDFKit | Junta PDFs e fotos, reordena arrastando, gira, duplica e apaga páginas, divide (por página, a cada N ou por intervalos), numera, põe marca d'água, reduz o tamanho e exporta em JPG/PNG; os arquivos não saem do aparelho | offline (pdf.js + pdf-lib inclusos em `public/vendor/pdf`) |
 | 📏 Conversor de unidades | Peso, comprimento, temperatura, volume, área, velocidade, pressão, energia, potência, tempo, dados, ângulo, torque | — |
 | 💱 Conversor de moedas | 160+ moedas, guarda a última cotação para uso offline | open.er-api.com / Frankfurter |
 | 🔌 Bitolas de fio | AWG ↔ mm² ↔ diâmetro, corrente (NBR 5410), queda de tensão | — |
