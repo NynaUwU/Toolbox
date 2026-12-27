@@ -38,11 +38,11 @@
 <!-- ================= SIMULADOR ================= -->
 <section id="sim" style="flex:1;display:flex;flex-direction:column">
   <div class="row" style="margin-bottom:6px">
-    <span class="grow muted">CircuitJS (Paul Falstad) — simulação em tempo real. Menu <b>Circuits</b> tem centenas de exemplos (osciladores, fontes, transistores…). Precisa de internet.</span>
+    <span class="grow muted">CircuitJS (Paul Falstad) — simulação em tempo real. O menu <b>Exemplos de Circuitos</b> tem mais de 300 exemplos (osciladores, fontes, transistores…). Funciona sem internet.</span>
     <button id="sim-new" title="Abrir o simulador em uma aba própria do navegador">↗ Abrir em nova aba</button>
   </div>
   <iframe id="sim-frame" title="Simulador de circuitos" allow="clipboard-read; clipboard-write"></iframe>
-  <p class="muted" style="margin-top:4px">Dicas: clique com o botão direito para adicionar componentes · <b>File → Export As Link</b> gera um link do seu circuito (me mande para eu deixá-lo salvo aqui).</p>
+  <p class="muted" style="margin-top:4px">Dicas: clique com o botão direito para adicionar componentes · no menu <b>Arquivo</b> dá para salvar o circuito no computador, exportar imagem ou gerar um link dele.</p>
 </section>
 
 <!-- ================= OHM ================= -->
@@ -172,7 +172,8 @@
 import * as S from "/assets/schem.js";
 const $ = id => document.getElementById(id);
 const fv = (v, u) => (isFinite(v) && v !== null ? si(v, u) : "?");
-const SIM_URL = "https://www.falstad.com/circuit/circuitjs.html";
+const SIM_URL = "/vendor/circuitjs/circuitjs.html"; // cópia local do CircuitJS (ver ORIGEM.txt na mesma pasta)
+try { localStorage.getItem("language") ?? localStorage.setItem("language", "pt"); } catch {} // português no simulador, até a pessoa trocar em Opções
 
 // ---------- Números com prefixo SI ----------
 const PREFIX = { p: 1e-12, n: 1e-9, u: 1e-6, "µ": 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };

@@ -1,0 +1,50 @@
+diff --git a/ts/ExportAsUrlDialog.ts b/ts/ExportAsUrlDialog.ts
+index d7d0968..842d19e 100644
+--- a/ts/ExportAsUrlDialog.ts
++++ b/ts/ExportAsUrlDialog.ts
+@@ -23,7 +23,7 @@ import { Locale } from "./Locale";
+ 
+ export class ExportAsUrlDialog extends Dialog {
+     // set to false at build/deploy time if the target server doesn't have shortrelay.php
+-    static readonly shortRelaySupported = true;
++    static readonly shortRelaySupported = false;
+ 
+     textArea: HTMLTextAreaElement;
+ 
+diff --git a/ts/circuitjs.html b/ts/circuitjs.html
+index a4215ea..660b715 100644
+--- a/ts/circuitjs.html
++++ b/ts/circuitjs.html
+@@ -3,13 +3,10 @@
+ <head>
+   <meta charset="UTF-8">
+   <title>CircuitJS</title>
+-  <link rel="manifest" href="/circuit/manifest.json">
+   <link rel="stylesheet" href="/style.css">
+   <link rel="stylesheet" href="circuitjs/font/fontello.css">
+ </head>
+ <body>
+-  <!-- Include the next line to allow support for dropbox import/export. You will need your own app key. -->
+-  <script type="text/javascript" src="https://www.dropbox.com/static/api/2/dropins.js" id="dropboxjs" data-app-key="ckfvh1twq97lcgc"></script>
+   <script type="module" src="/main.ts"></script>
+ </body>
+ </html>
+diff --git a/ts/iframe.html b/ts/iframe.html
+index e69de29..8e417af 100644
+--- a/ts/iframe.html
++++ b/ts/iframe.html
+@@ -0,0 +1 @@
++<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><title>CircuitJS</title></html>
+diff --git a/ts/main.ts b/ts/main.ts
+index b813402..5143e88 100644
+--- a/ts/main.ts
++++ b/ts/main.ts
+@@ -69,7 +69,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol ==
+         for (const reg of regs)
+             reg.unregister();
+     });
+-} else if (import.meta.env.PROD && 'serviceWorker' in navigator) {
++} else if (import.meta.env.VITE_SERVICE_WORKER && 'serviceWorker' in navigator) { // Toolbox: off, the files are already served locally
+     const registerServiceWorker = () => {
+         navigator.serviceWorker.register('service-worker.js').then(registration => {
+             console.log('Service Worker registered with scope:', registration.scope);

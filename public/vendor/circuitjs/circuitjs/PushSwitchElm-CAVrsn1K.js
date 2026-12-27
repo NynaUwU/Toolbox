@@ -1,0 +1,1 @@
+import{J as e}from"./circuitjs-DugL7Enw.js";var PushSwitchElm=class extends e{constructor(e,t){super(e,t,!0)}getDumpClass(){return e}getShortcut(){return 0}};export{PushSwitchElm};

@@ -1,0 +1,15 @@
+CircuitJS1 5.0.6ts — simulador de circuitos de Paul Falstad e Iain Sharp (GPL v2, ver COPYING.txt).
+Origem: https://github.com/pfalstad/circuitjs1 , commit 602b43a (22/11/2026), compilado sem alterar o simulador.
+
+Mudanças da Toolbox (toolbox.patch), para funcionar sem internet:
+  - sem o script do Dropbox e sem o manifesto de aplicativo do site original;
+  - botão de encurtar link desligado (dependia de um servidor externo);
+  - sem o cache de "aplicativo instalado" (service worker), porque os arquivos já são locais.
+
+codigo-fonte.tar.xz = código original desse commit. Os exemplos e as traduções estão em circuitjs/circuits e
+circuitjs/locale (no projeto original ficam em ts/public/circuits e ts/public/locale).
+
+Para compilar outra versão (Node 22 ou mais novo):
+  git clone https://github.com/pfalstad/circuitjs1 && cd circuitjs1 && git apply toolbox.patch
+  cd ts && npm ci --ignore-scripts && npm run build
+  e copie ts/dist/circuitjs.html, ts/dist/iframe.html e ts/dist/circuitjs/ para esta pasta (apague os antigos antes).

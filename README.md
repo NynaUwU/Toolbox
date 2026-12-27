@@ -25,13 +25,15 @@ Central pessoal de ferramentas que roda **só no seu computador** (http://localh
 | ⚙️ MechLab — guia visual de mecânica | 45 páginas animadas e interativas (com câmera lenta): alavancas, polias, atrito, torque; engrenagens, planetário, correias, diferencial, embreagem e câmbio; biela, came, 4 barras, juntas, cardã, catraca/cruz de malta, parafusos/rebites/solda; mola-amortecedor, suspensões, direção Ackermann, freio com ABS, motor 4 tempos; cavaco, cisalhamento, torno/fresa/furadeira, serras, plasma/laser/jato d'água; pressão, Pascal, Bernoulli, bombas, sifão/golpe de aríete; circuito hidráulico 4/3, cilindros, válvulas, macaco; compressor/FRL, válvula 5/2 e lógica, Boyle, vácuo; rolamentos, ensaio de tração, vigas, molas — abre em nova aba | — |
 | ⚙️ GearForge | Gerador de engrenagens: pares, coroa interna e cremalheira; dentes retos, helicoidais e espinha de peixe; animação 2D/3D com ponto de contato, aviso de encaixe, medidas para conferir no paquímetro; exporta STL, SVG, DXF e molde em papel 1:1 | offline (three.js incluso) |
 | 🔌 Pinagem de conectores | 42 conectores com desenho clicável e cores de fio: USB (A/C/micro/mini), HDMI, DP, VGA, DVI, RJ45/RJ11, áudio, ATX/EPS/PCIe/SATA/Molex, GPIO, ISP, SWD, OBD-II e antigos (serial, paralela, PS/2, AT, MIDI, SCART, IDE, disquete, game port, fonte AT…) | — |
-| 🔬 Simulador de circuitos | CircuitJS (Falstad, online) + calculadoras offline **com o esquema do circuito desenhado ao vivo**: Ohm, divisor, LED, código de cores, série/paralelo, RC/RL, LC, 555, bobinas | — |
+| 🔬 Simulador de circuitos | CircuitJS (Falstad, cópia local em `public/vendor/circuitjs`, em português, 365 exemplos) + calculadoras **com o esquema do circuito desenhado ao vivo**: Ohm, divisor, LED, código de cores, série/paralelo, RC/RL, LC, 555, bobinas | — |
 | 🟩 PerfBoard | Planejador de placa perfurada: componentes furo a furo (biblioteca + personalizados), fios/jumpers e trilhas de solda, auto-rota a partir das ligações, lista de materiais (CSV), PNG 2D/3D e visão 3D | three.js (já incluso) |
 | 🔌 SerialLab | Monitor serial para Arduino, ESP32 e Pico direto no navegador (Chrome/Edge): texto e HEX, comandos rápidos, gráfico ao vivo de até 8 valores, CSV/PNG, reconexão automática, modo demonstração | offline |
 | 📊 Monitor de desempenho | Consumo de hardware em tempo real: CPU (por núcleo), memória, rede e discos | — |
 | 🪛 Ferramentas do Windows | Comandos para copiar e arquivos para baixar: WinUtil (Chris Titus) e atualização forçada do Windows (script próprio, baixado pela rede em `/win/update.ps1`). A Toolbox não executa nada | — |
 | 📡 Dispositivos na rede | IP, nome, fabricante e MAC dos aparelhos — marca **você** (quem está acessando) e o **servidor** da Toolbox; faixa pela máscara (até /16) | sondagem TCP + tabela ARP do Windows |
 | 🔢 Contador de texto | Caracteres, palavras, linhas, tempo de leitura | — |
+
+**Sem internet:** quase tudo funciona offline. Só dependem da rede, por natureza: YouTube Downloader, atualização das cotações e das órbitas (a última versão baixada fica guardada), hora por NTP, atualização da própria Toolbox e o primeiro download dos programas portáteis (yt-dlp, ffmpeg, LibreOffice, rádio).
 
 Em todas as tabelas: **clique numa linha para destacá-la** (Ctrl+clique marca várias, Esc limpa).
 
