@@ -1,0 +1,7 @@
+{
+  "title": "SerialLab — monitor serial e gráficos",
+  "description": "Converse com Arduino, ESP32 e Raspberry Pi Pico pela USB: texto e HEX, comandos rápidos, gráfico ao vivo dos sensores e gravação em CSV. Funciona sem internet.",
+  "icon": "🔌",
+  "order": 6,
+  "category": "Eletrônica"
+}

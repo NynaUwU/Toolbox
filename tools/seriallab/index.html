@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SerialLab</title>
+<link rel="stylesheet" href="/vendor/98/98.css"><link rel="stylesheet" href="/assets/tool98.css"><script src="/assets/remote.js"></script>
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow: hidden; }
+  button { min-width: 0; padding: 0 10px; }
+  button.on { box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080; font-weight: bold; }
+  .seg { display: inline-flex; }
+  .sepv { width: 2px; align-self: stretch; border-left: 1px solid #808080; border-right: 1px solid #fff; }
+  .ck { display: inline-flex; align-items: center; }
+  #led { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: #808080; box-shadow: inset -1px -1px #0006, 0 0 0 1px #404040; }
+  #led.on { background: #0c0; } #led.demo { background: #f2a600; } #led.wait { background: #e00; }
+  #notice { background: #ffffe1; border: 1px solid #000; padding: 6px 8px; }
+  #notice b { font-weight: bold; }
+  #main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 6px; }
+  #main.t { grid-template-columns: minmax(0, 1fr); } #main.t #gbox { display: none; }
+  #main.g { grid-template-columns: minmax(0, 1fr); } #main.g #tbox { display: none; }
+  #main > fieldset { margin: 0; display: flex; flex-direction: column; gap: 5px; min-height: 0; min-width: 0; }
+  #term { flex: 1; min-height: 60px; overflow-y: auto; background: #fff; padding: 3px 5px; font: 12px/1.35 "Courier New", Courier, monospace; box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a; }
+  #term div { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.35em; }
+  #term .out { color: #000080; font-weight: bold; } #term .sys { color: #7a4a00; font-style: italic; }
+  #term time { color: #707070; margin-right: 8px; font-weight: normal; }
+  #macros { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  #macros button { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #macros.edit .m::after { content: " ✕"; color: #a00000; }
+  #plotwrap { flex: 1; min-height: 90px; position: relative; background: #fff; box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a; }
+  #plot { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); touch-action: none; cursor: crosshair; }
+  #tip { position: absolute; pointer-events: none; background: #ffffe1; border: 1px solid #000; padding: 3px 6px; white-space: nowrap; z-index: 2; }
+  #tip i, #legend i { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; margin-right: 5px; }
+  #legend { max-height: 168px; overflow-y: auto; }
+  #legend table { width: 100%; } #legend td, #legend th { padding: 1px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+  #legend td:first-child, #legend th:first-child { text-align: left; } #legend tr.off td { color: #808080; }
+  #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; color: #555; pointer-events: none; }
+  #empty code { background: #eee; padding: 1px 4px; font-family: "Courier New", monospace; font-size: 12px; }
+  .status-bar { margin: 0; flex: none; }
+  dialog { padding: 0; border: 0; max-width: min(720px, 94vw); width: 720px; background: transparent; }
+  dialog::backdrop { background: #0006; }
+  pre { margin: 0; background: #fff; padding: 8px; overflow: auto; max-height: 46vh; font: 12px/1.4 "Courier New", monospace; user-select: text; box-shadow: inset -1px -1px #fff, inset 1px 1px #808080; }
+  @media (max-width: 760px) {
+    body { overflow: auto; height: auto; }
+    #main, #main.t, #main.g { grid-template-columns: minmax(0, 1fr); flex: none; }
+    #term { height: 38vh; flex: none; } #plotwrap { height: 42vh; flex: none; }
+  }
+</style>
+</head><body>
+
+<div class="row" id="bar">
+  <span id="led" title="Estado da conexão"></span>
+  <button id="btnConn" class="default">Escolher porta…</button>
+  <button id="btnLast" hidden></button>
+  <label for="baud">Velocidade:</label>
+  <select id="baud"></select>
+  <button id="btnAdv" aria-expanded="false">Avançado</button>
+  <button id="btnReset" disabled title="Pulso nos sinais DTR/RTS: reinicia Arduino e ESP32">Reiniciar placa</button>
+  <button id="btnDemo" title="Uma placa de mentira, para conhecer a ferramenta">Demonstração</button>
+  <span class="sepv"></span>
+  <span class="seg" role="group" aria-label="O que mostrar"><button data-v="t">Texto</button><button data-v="b">Texto + gráfico</button><button data-v="g">Gráfico</button></span>
+  <span style="flex:1"></span>
+  <button id="btnCode">Exemplos de código</button>
+  <button id="btnOff" title="Um único arquivo HTML que funciona sozinho, sem a Toolbox e sem internet">💾 Baixar para usar neste PC</button>
+</div>
+
+<div id="adv" class="row" hidden>
+  <label for="dbits">Bits:</label><select id="dbits"><option>8</option><option>7</option></select>
+  <label for="parity">Paridade:</label><select id="parity"><option value="none">nenhuma</option><option value="even">par</option><option value="odd">ímpar</option></select>
+  <label for="sbits">Parada:</label><select id="sbits"><option>1</option><option>2</option></select>
+  <span class="ck"><input type="checkbox" id="dtr" checked><label for="dtr">DTR</label></span>
+  <span class="ck"><input type="checkbox" id="rts" checked><label for="rts">RTS</label></span>
+  <span class="ck"><input type="checkbox" id="auto" checked><label for="auto">Reconectar sozinho quando a placa voltar</label></span>
+  <span class="muted">8 bits, sem paridade e 1 de parada servem para quase tudo. Pico e placas com USB nativa só enviam com o DTR ligado.</span>
+</div>
+
+<div id="notice" hidden></div>
+
+<div id="main">
+  <fieldset id="tbox"><legend>Texto</legend>
+    <div class="row">
+      <span class="ck"><input type="checkbox" id="stamp"><label for="stamp">Hora</label></span>
+      <span class="ck"><input type="checkbox" id="hex"><label for="hex">HEX</label></span>
+      <span class="ck"><input type="checkbox" id="follow" checked><label for="follow">Rolar sozinho</label></span>
+      <input type="text" id="filter" placeholder="Filtrar…" aria-label="Mostrar só linhas com este texto" style="width:96px">
+      <span style="flex:1"></span>
+      <button id="saveTxt">Salvar .txt</button><button id="clearTxt">Limpar</button>
+    </div>
+    <div id="term" tabindex="0" aria-label="Texto recebido"></div>
+    <div class="row" style="flex-wrap:nowrap">
+      <input type="text" id="cmd" style="flex:1;min-width:0" placeholder="Comando para a placa (↑ repete os anteriores)" autocomplete="off" spellcheck="false" aria-label="Comando">
+      <select id="mode" title="Como enviar"><option value="\n">+ \n</option><option value="">puro</option><option value="\r">+ \r</option><option value="\r\n">+ \r\n</option><option value="hex">HEX</option></select>
+      <button id="send">Enviar</button>
+    </div>
+    <div id="macros"></div>
+  </fieldset>
+
+  <fieldset id="gbox"><legend>Gráfico</legend>
+    <div class="row">
+      <label for="span">Janela:</label>
+      <select id="span"><option value="5">5 s</option><option value="10">10 s</option><option value="30" selected>30 s</option><option value="60">1 min</option><option value="300">5 min</option><option value="1800">30 min</option></select>
+      <span class="ck"><input type="checkbox" id="lanes"><label for="lanes" title="Uma faixa por valor, cada uma com a própria escala">Separar em faixas</label></span>
+      <span class="ck"><input type="checkbox" id="fix"><label for="fix">Escala fixa</label></span>
+      <span id="fixbox" hidden><input type="number" id="ymin" value="0" step="any" style="width:62px" aria-label="Mínimo"> a <input type="number" id="ymax" value="100" step="any" style="width:62px" aria-label="Máximo"></span>
+      <span style="flex:1"></span>
+      <button id="pause">Pausar</button>
+      <button id="saveCsv" title="Abre direto no Excel em português (ponto e vírgula e vírgula decimal)">CSV Excel</button>
+      <button id="saveCsv2" title="Vírgula e ponto decimal: Python, LibreOffice, Google Planilhas">CSV padrão</button>
+      <button id="savePng">PNG</button><button id="clearPlot">Limpar</button>
+    </div>
+    <div id="plotwrap"><canvas id="plot"></canvas><div id="tip" hidden></div>
+      <div id="empty"><div>O gráfico aparece sozinho quando a placa envia números, um grupo por linha:<br><br><code>temperatura:24.5,umidade:61</code><br><br>Também entende <code>24.5,61</code>, <code>a=1 b=2</code> e JSON.</div></div></div>
+    <div id="legend" class="sunken-panel" hidden><table><thead><tr><th>Valor (clique para esconder)</th><th>Agora</th><th>Mínimo</th><th>Máximo</th><th>Média</th></tr></thead><tbody></tbody></table></div>
+  </fieldset>
+</div>
+
+<div class="status-bar"><p class="status-bar-field" id="stConn">Desconectado</p><p class="status-bar-field" id="stRx">0 B recebidos</p><p class="status-bar-field" id="stRate">0 linhas/s</p></div>
+
+<dialog id="dlgCode"><div class="window"><div class="title-bar"><div class="title-bar-text">Exemplos de código</div><div class="title-bar-controls"><button aria-label="Close" data-close></button></div></div>
+  <div class="window-body">
+    <div class="row" style="margin-bottom:6px"><select id="exSel"></select><button id="exCopy">Copiar</button><span id="exMsg" class="muted"></span></div>
+    <pre id="exCode"></pre>
+    <p id="exNote" style="margin-top:8px"></p>
+  </div></div></dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const cfg = (() => { try { return JSON.parse(localStorage.getItem("seriallab") || "{}"); } catch { return {}; } })();
+const keep = (k, v) => { cfg[k] = v; try { localStorage.setItem("seriallab", JSON.stringify(cfg)); } catch {} };
+const enc = new TextEncoder(), dec = new TextDecoder();
+const now = () => performance.now() / 1000;
+const fmtB = n => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+const fmtN = v => !Number.isFinite(v) ? "—" : (Math.abs(v) >= 1e6 || (v && Math.abs(v) < 1e-3)) ? v.toExponential(2).replace(".", ",") : v.toLocaleString("pt-BR", { maximumFractionDigits: Math.abs(v) >= 1000 ? 1 : Math.abs(v) >= 10 ? 2 : 3 });
+function download(name, data, type) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
+  a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+const stampName = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace("T", "_").replace(/:/g, "-");
+
+/* =============================== PLACA (USB real ou demonstração) =============================== */
+// Cada "ligação" tem write(bytes), close() e, se der, signals({dtr, rts}). Dados chegam por onBytes().
+const USB = { "1a86": "CH340 (Arduino/ESP genérico)", "10c4": "CP210x (ESP32/NodeMCU)", "0403": "FTDI", "2341": "Arduino", "2a03": "Arduino", "2e8a": "Raspberry Pi Pico", "303a": "ESP32 (USB nativa)", "067b": "Prolific PL2303", "239a": "Adafruit", "16c0": "Teensy", "1b4f": "SparkFun" };
+const hex4 = n => (n ?? 0).toString(16).padStart(4, "0");
+const portName = p => { const i = p.getInfo(); return i.usbVendorId == null ? "porta serial" : USB[hex4(i.usbVendorId)] || `USB ${hex4(i.usbVendorId)}:${hex4(i.usbProductId)}`; };
+let link = null, state = "off", wantPort = null; // wantPort = porta para reabrir quando a placa voltar
+
+async function openPort(port) {
+  await closeLink(); wantPort = null;
+  const baudRate = Number($("baud").value);
+  await port.open({ baudRate, dataBits: +$("dbits").value, stopBits: +$("sbits").value, parity: $("parity").value, bufferSize: 65536 });
+  const me = { name: portName(port), baudRate, port, closing: false, reader: null };
+  let queue = Promise.resolve(); // um envio de cada vez, na ordem
+  me.write = b => (queue = queue.catch(() => {}).then(async () => { const w = port.writable.getWriter(); try { await w.write(b); } finally { w.releaseLock(); } }));
+  me.signals = s => port.setSignals({ dataTerminalReady: s.dtr, requestToSend: s.rts });
+  me.close = async () => { me.closing = true; try { await me.reader?.cancel(); } catch {} await me.done.catch(() => {}); try { await port.close(); } catch {} };
+  me.done = (async () => {
+    // erros de linha (velocidade errada, buffer cheio) não derrubam a porta: a leitura recomeça
+    while (port.readable && !me.closing) {
+      me.reader = port.readable.getReader();
+      try { for (;;) { const { value, done } = await me.reader.read(); if (done) break; if (value) onBytes(value); } }
+      catch (e) { if (e.name === "NetworkError") break; note(lineErr(e)); }
+      finally { me.reader.releaseLock(); }
+    }
+  })();
+  link = me; setState("on");
+  me.signals({ dtr: $("dtr").checked, rts: $("rts").checked }).catch(() => {});
+  me.done.then(() => { if (link === me && !me.closing) lost(me); });
+}
+const lineErr = e => ({ FramingError: "Sinal ilegível: confira se a velocidade é a mesma do programa da placa.", ParityError: "Erro de paridade.", BufferOverrunError: "A placa enviou mais rápido do que o PC leu: parte dos dados se perdeu.", BreakError: "A placa enviou um sinal de pausa (break)." }[e.name] || `Erro na leitura: ${e.message}`);
+async function lost(me) {
+  link = null; try { await me.port.close(); } catch {}
+  note("A placa foi desconectada.");
+  if ($("auto").checked) { wantPort = me.port; setState("wait"); } else setState("off");
+}
+async function closeLink() { wantPort = null; const l = link; link = null; if (l) await l.close(); setState("off"); }
+
+function openError(e) {
+  if (e.name === "NotFoundError") return; // fechou a janela sem escolher
+  say(e.name === "NetworkError" || e.name === "InvalidStateError"
+    ? "<b>Não consegui abrir a porta.</b> Quase sempre é outro programa usando: feche o Monitor Serial do Arduino IDE (ou outra aba com o SerialLab) e tente de novo."
+    : `<b>Não consegui abrir a porta:</b> ${esc(e.message)}`);
+}
+if ("serial" in navigator) {
+  navigator.serial.addEventListener("connect", async e => {
+    refreshLast();
+    if (!wantPort) return;
+    const a = wantPort.getInfo(), p = e.target?.getInfo ? e.target : (await navigator.serial.getPorts()).find(q => q.getInfo().usbVendorId === a.usbVendorId), b = p?.getInfo();
+    if (!b || a.usbVendorId !== b.usbVendorId || a.usbProductId !== b.usbProductId) return;
+    for (let i = 0; i < 5 && !link; i++) { await new Promise(r => setTimeout(r, 400)); try { await openPort(p); note("A placa voltou."); return; } catch { wantPort = p; } }
+  });
+  navigator.serial.addEventListener("disconnect", refreshLast);
+}
+async function refreshLast() {
+  const p = "serial" in navigator ? (await navigator.serial.getPorts())[0] : null, b = $("btnLast");
+  b.hidden = !p || state !== "off"; if (p) { b.textContent = `Conectar: ${portName(p)}`; b.onclick = () => openPort(p).catch(openError); }
+}
+
+/** Placa de mentira: manda temperatura/umidade/luz e responde a alguns comandos. */
+function demoBoard() {
+  let on = true, t = 0, led = 0, rate = 100, buf = "";
+  const say = s => on && onBytes(enc.encode(s + "\r\n"));
+  const boot = () => { say("SerialLab demo v1 pronta. Comandos: help, led on, led off, rate <ms>"); };
+  let timer; const loop = () => { clearInterval(timer); timer = setInterval(() => {
+    t += rate / 1000;
+    const temp = 24 + 3 * Math.sin(t / 9) + Math.random() * 0.15 + led * 1.5, hum = 58 - 8 * Math.sin(t / 9 + 0.6) + Math.random() * 0.4, light = 40 + 25 * Math.sin(t / 3) + (Math.sin(t * 1.7) > 0.95 ? 20 : 0) + led * 15;
+    say(`temperatura:${temp.toFixed(2)},umidade:${hum.toFixed(1)},luz:${light.toFixed(1)}`);
+  }, rate); };
+  setTimeout(boot, 60); loop();
+  return {
+    name: "Demonstração", baudRate: 115200, demo: true,
+    async write(b) {
+      buf += dec.decode(b); let i;
+      while ((i = buf.search(/[\r\n]/)) >= 0) {
+        const c = buf.slice(0, i).trim().toLowerCase(); buf = buf.slice(i + 1); if (!c) continue;
+        const m = /^rate (\d+)$/.exec(c);
+        setTimeout(() => {
+          if (c === "help") say("help | led on | led off | rate <ms> (10 a 5000)");
+          else if (c === "led on" || c === "led off") { led = c === "led on" ? 1 : 0; say(`OK, LED ${led ? "aceso" : "apagado"}`); }
+          else if (m) { rate = Math.min(5000, Math.max(10, +m[1])); loop(); say(`OK, uma leitura a cada ${rate} ms`); }
+          else say(`Comando desconhecido: ${c}`);
+        }, 30);
+      }
+    },
+    async signals() {}, async close() { on = false; clearInterval(timer); },
+    reset() { t = 0; led = 0; rate = 100; loop(); say(""); boot(); },
+  };
+}
+
+function setState(s) {
+  state = s; const on = s === "on";
+  $("led").className = on ? (link.demo ? "demo" : "on") : s === "wait" ? "wait" : "";
+  $("btnConn").textContent = on || s === "wait" ? "Desconectar" : "Escolher porta…";
+  $("btnConn").disabled = !on && s !== "wait" && !("serial" in navigator);
+  $("btnReset").disabled = $("send").disabled = !on; $("btnDemo").disabled = on;
+  for (const id of ["baud", "dbits", "parity", "sbits"]) $(id).disabled = on && Boolean(link.demo);
+  $("stConn").textContent = on ? `${link.name}${link.demo ? "" : ` · ${link.baudRate} baud`}` : s === "wait" ? "Esperando a placa voltar…" : "Desconectado";
+  refreshLast();
+}
+async function reset() {
+  if (!link) return; note("Reiniciando a placa…");
+  if (link.demo) return link.reset();
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  try { // serve para Arduino (borda do DTR) e ESP32 (RTS segura o EN)
+    await link.signals({ dtr: false, rts: true }); await wait(120); await link.signals({ dtr: false, rts: false }); await wait(60);
+    await link.signals({ dtr: $("dtr").checked, rts: $("rts").checked });
+  } catch (e) { note(`Não deu para reiniciar: ${e.message}`); }
+}
+
+/* =============================== TEXTO =============================== */
+const MAX_LINES = 50000, MAX_DOM = 1500;
+let lines = [], cur = null, rx = 0, tx = 0, lineCount = 0, domDirty = true, fresh = [];
+const wall0 = Date.now() - performance.now();
+function addLine(kind, bytes) { const l = { t: now(), kind, b: bytes }; lines.push(l); fresh.push(l); if (lines.length > MAX_LINES) lines.splice(0, 5000); return l; }
+const note = s => { addLine("sys", enc.encode(s)); };
+const join = (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+
+function onBytes(u8) {
+  rx += u8.length; let from = 0;
+  for (;;) {
+    const nl = u8.indexOf(10, from), end = nl < 0 ? u8.length : nl + 1;
+    if (end > from) {
+      const part = u8.slice(from, end);
+      if (cur) { cur.b = join(cur.b, part); cur.touched = true; } else cur = addLine("in", part);
+    }
+    if (nl >= 0 || (cur && cur.b.length > 4096)) { lineCount++; const text = lineText(cur); cur = null; feed(text); }
+    if (nl < 0) break; from = nl + 1;
+  }
+}
+const lineText = l => dec.decode(l.b).replace(/[\r\n]+$/, "");
+const HX = Array.from({ length: 256 }, (_, i) => i.toString(16).toUpperCase().padStart(2, "0"));
+const shown = l => $("hex").checked && l.kind !== "sys" ? Array.from(l.b, b => HX[b]).join(" ") : lineText(l).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "·");
+const clock = t => { const d = new Date(wall0 + t * 1000); return `${d.toLocaleTimeString("pt-BR")}.${String(d.getMilliseconds()).padStart(3, "0")}`; };
+const visible = l => { const f = $("filter").value.trim().toLowerCase(); return !f || l.kind === "sys" || shown(l).toLowerCase().includes(f); };
+function rowOf(l) {
+  const d = document.createElement("div"); d.className = l.kind;
+  if ($("stamp").checked) { const t = document.createElement("time"); t.textContent = clock(l.t); d.append(t); }
+  l.node = document.createTextNode((l.kind === "out" ? "› " : l.kind === "sys" ? "— " : "") + shown(l)); d.append(l.node); return d;
+}
+let openNode = null;
+function paintTerm() {
+  const el = $("term");
+  if (domDirty) { domDirty = false; fresh = []; el.replaceChildren(...lines.filter(visible).slice(-MAX_DOM).map(rowOf)); }
+  else if (fresh.length) {
+    const hold = $("filter").value.trim() && fresh.at(-1) === cur ? [fresh.pop()] : []; // com filtro, espera a linha terminar para decidir
+    const add = fresh.slice(-MAX_DOM).filter(visible).map(rowOf); fresh = hold; el.append(...add); while (el.childElementCount > MAX_DOM) el.firstChild.remove(); }
+  else if (!openNode) return;
+  if (openNode?.node && openNode.touched) { openNode.node.data = shown(openNode); openNode.touched = false; }
+  openNode = cur;
+  if ($("follow").checked) el.scrollTop = el.scrollHeight;
+}
+$("term").addEventListener("wheel", e => { if (e.deltaY < 0) $("follow").checked = false; }, { passive: true });
+$("term").addEventListener("scroll", () => { const el = $("term"); if (el.scrollHeight - el.scrollTop - el.clientHeight < 4) $("follow").checked = true; });
+
+const past = []; let hpos = 0;
+async function send(text, mode = $("mode").value) {
+  if (!link) return say("Conecte uma placa (ou abra a <b>Demonstração</b>) antes de enviar.");
+  let b;
+  if (mode === "hex") {
+    const h = text.replace(/0x|[\s,;:-]/gi, "");
+    if (!h || h.length % 2 || /[^0-9a-f]/i.test(h)) return say("Em HEX, escreva os bytes em pares, por exemplo <b>48 65 0A</b>.");
+    b = Uint8Array.from(h.match(/../g), x => parseInt(x, 16));
+  } else b = enc.encode(text + mode.replace("\\r", "\r").replace("\\n", "\n"));
+  if (!b.length) return;
+  try { addLine("out", b); await link.write(b); tx += b.length; say(""); } catch (e) { note(`Não enviou: ${e.message}`); }
+}
+function sendInput() { const v = $("cmd").value; send(v); if (v && past.at(-1) !== v) past.push(v); hpos = past.length; $("cmd").value = ""; $("cmd").focus(); }
+
+// comandos rápidos
+let macros = Array.isArray(cfg.macros) ? cfg.macros : [], editing = false;
+function drawMacros() {
+  const el = $("macros"); el.className = editing ? "edit" : "";
+  el.innerHTML = `<span class="muted">Comandos rápidos:</span>` + macros.map((m, i) => `<button class="m" data-i="${i}" title="${esc(m.t)}">${esc(m.t)}</button>`).join("")
+    + `<button id="mAdd" title="Guarda o que está escrito no campo de cima">+ Guardar</button>` + (macros.length ? `<button id="mEd">${editing ? "Pronto" : "Apagar…"}</button>` : "");
+}
+$("macros").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "mAdd") { const t = $("cmd").value; if (!t.trim()) return say("Escreva o comando no campo de envio e clique em <b>+ Guardar</b>."); macros.push({ t, m: $("mode").value }); $("cmd").value = ""; say(""); }
+  else if (b.id === "mEd") editing = !editing;
+  else if (editing) { macros.splice(+b.dataset.i, 1); if (!macros.length) editing = false; }
+  else return void send(macros[+b.dataset.i].t, macros[+b.dataset.i].m);
+  keep("macros", macros); drawMacros();
+};
+
+/* =============================== NÚMEROS → GRÁFICO =============================== */
+const NUM = "[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?", UNIT = "[a-zA-Z°ºµμΩ%/²³]{0,6}";
+const RE_ONE = new RegExp(`^(?:([^:=]*[^:=\\s])\\s*[:=]\\s*)?(${NUM})\\s*${UNIT}$`), RE_MANY = new RegExp(`(?:^|\\s)([^\\s:=]+)\\s*[:=]\\s*(${NUM})${UNIT}(?=\\s|$)`, "g"), RE_NUM = new RegExp(`^${NUM}$`);
+const hasLetter = s => /[a-zA-ZÀ-ÿ_]/.test(s);
+let header = null;
+/** "temp:24.5,umid:61" → [{n:"temp",v:24.5},…]. Sem nome, n = null. Texto comum → []. */
+function parseLine(line) {
+  const s = line.trim(); if (!s || s.length > 2000) return [];
+  if (s[0] === "{" && s.endsWith("}")) { try { const out = [], walk = (o, p) => { for (const [k, v] of Object.entries(o)) typeof v === "number" ? out.push({ n: p + k, v }) : v && typeof v === "object" && walk(v, `${p}${k}.`); }; walk(JSON.parse(s), ""); return out; } catch { return []; } }
+  const out = [];
+  for (const p of s.split(/[,;\t|]+/).map(x => x.trim()).filter(Boolean)) {
+    const m = RE_ONE.exec(p);
+    if (m) { if (!m[1] || hasLetter(m[1])) out.push({ n: m[1]?.trim() || null, v: +m[2] }); continue; }
+    const many = [...p.matchAll(RE_MANY)].filter(x => hasLetter(x[1]));
+    if (many.length) { for (const x of many) out.push({ n: x[1], v: +x[2] }); continue; }
+    const tok = p.split(/\s+/); if (tok.length > 1 && tok.every(x => RE_NUM.test(x))) for (const x of tok) out.push({ n: null, v: +x });
+  }
+  return out;
+}
+// Paleta para até 8 linhas, na ordem de chegada (testada para daltonismo entre vizinhas)
+const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"], MAX_ROWS = 200000;
+let T = [], series = [], extra = false; // T[i] = instante; series[k].v[i] = valor (NaN se a linha não trouxe)
+function feed(text) {
+  const vals = parseLine(text);
+  if (!vals.length) { const h = text.trim().split(/[,;\t]+|\s+/).map(x => x.trim()).filter(Boolean); header = h.length > 1 && h.length <= 8 && h.every(x => hasLetter(x) && x.length <= 24 && !/[:=]/.test(x)) ? h : null; return; }
+  const bare = vals.filter(x => x.n == null).length; let k = 0; const row = new Map();
+  for (const x of vals) {
+    const n = x.n ?? (header?.length === bare ? header[k] : bare === 1 && !header ? "valor" : `valor ${k + 1}`); if (x.n == null) k++;
+    let s = series.find(q => q.n === n);
+    if (!s) { if (series.length >= COLORS.length) { extra = true; continue; } s = { n, c: COLORS[series.length], on: true, v: new Array(T.length).fill(NaN) }; series.push(s); legendDirty = true; }
+    row.set(s, x.v);
+  }
+  if (!row.size) return;
+  T.push(now()); for (const s of series) s.v.push(row.has(s) ? row.get(s) : NaN);
+  if (T.length > MAX_ROWS) { T.splice(0, 20000); for (const s of series) s.v.splice(0, 20000); }
+  plotDirty = true;
+}
+let plotDirty = true, legendDirty = true, frozen = null, hoverX = null; // frozen = instante do fim da janela quando pausado
+const span = () => +$("span").value;
+const lower = (a, x) => { let l = 0, h = a.length; while (l < h) { const m = (l + h) >> 1; a[m] < x ? l = m + 1 : h = m; } return l; };
+function niceStep(range, n) { const r = range / n, p = 10 ** Math.floor(Math.log10(r)), f = r / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+
+const cv = $("plot"), g = cv.getContext("2d"); let geo = null;
+function drawPlot() {
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+  $("empty").hidden = T.length > 0; if (!T.length) { geo = null; return; }
+  const end = frozen ?? (state === "on" ? now() : T.at(-1)), start = end - span(), vis = series.filter(s => s.on);
+  const i0 = Math.max(0, lower(T, start) - 1), i1 = Math.min(T.length, lower(T, end) + 1);
+  const lanes = $("lanes").checked && vis.length > 1 ? vis.map(s => [s]) : [vis];
+  const direct = lanes.length === 1 && vis.length > 1 && vis.length <= 4;
+  g.font = "11px Arial, sans-serif";
+  const padR = direct ? Math.min(110, Math.max(...vis.map(s => g.measureText(s.n).width)) + 20) : 12, padL = 52, padT = 8, padB = 20, pw = Math.max(20, W - padL - padR);
+  const X = t => padL + (t - start) / (end - start) * pw, lh = (H - padT - padB) / lanes.length, ends = [];
+  // eixo do tempo
+  g.lineWidth = 1; g.textBaseline = "top"; g.textAlign = "center";
+  const ts = niceStep(span(), Math.max(2, pw / 90));
+  for (let a = 0; a <= span() + 1e-6; a += ts) {
+    const x = Math.round(X(end - a)) + 0.5; g.strokeStyle = "#ececec"; g.beginPath(); g.moveTo(x, padT); g.lineTo(x, H - padB); g.stroke();
+    g.fillStyle = "#555"; g.fillText(a === 0 ? (frozen ? "fim" : "agora") : span() >= 300 ? `−${+(a / 60).toFixed(1)} min`.replace(".", ",") : `−${+a.toFixed(1)} s`.replace(".", ","), Math.min(Math.max(x, padL + 12), W - 18), H - padB + 5);
+  }
+  lanes.forEach((set, L) => {
+    const top = padT + L * lh + (lanes.length > 1 ? 15 : 0), bot = padT + (L + 1) * lh - (lanes.length > 1 ? 5 : 0);
+    let lo = Infinity, hi = -Infinity;
+    for (const s of set) for (let i = i0; i < i1; i++) { const v = s.v[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    if ($("fix").checked && lanes.length === 1) { lo = +$("ymin").value; hi = +$("ymax").value; if (!(hi > lo)) hi = lo + 1; }
+    else { if (!(hi >= lo)) { lo = 0; hi = 1; } const m = hi === lo ? Math.max(1, Math.abs(hi) * 0.1) : (hi - lo) * 0.06; lo -= m; hi += m; }
+    const Y = v => bot - (v - lo) / (hi - lo) * (bot - top), st = niceStep(hi - lo, Math.max(2, (bot - top) / 38));
+    g.textAlign = "right"; g.textBaseline = "middle";
+    for (let y = Math.ceil(lo / st) * st; y <= hi + st * 1e-6; y += st) {
+      const py = Math.round(Y(y)) + 0.5; g.strokeStyle = "#ececec"; g.beginPath(); g.moveTo(padL, py); g.lineTo(padL + pw, py); g.stroke();
+      g.fillStyle = "#555"; g.fillText(fmtN(Math.abs(y) < st * 1e-6 ? 0 : y), padL - 6, py);
+    }
+    g.strokeStyle = "#9a9a9a"; g.beginPath(); g.moveTo(padL + 0.5, top); g.lineTo(padL + 0.5, bot + 0.5); g.lineTo(padL + pw, bot + 0.5); g.stroke();
+    if (lanes.length > 1) { g.fillStyle = set[0].c; g.fillRect(padL + 4, top - 12, 9, 9); g.fillStyle = "#000"; g.textAlign = "left"; g.fillText(set[0].n, padL + 18, top - 7); }
+    g.save(); g.beginPath(); g.rect(padL, top - 2, pw, bot - top + 4); g.clip(); g.lineWidth = 2; g.lineJoin = "round";
+    for (const s of set) {
+      g.strokeStyle = s.c; g.beginPath(); let pen = false, col = -1, a = 0, b = 0, last = 0, n = 0, lx = 0, ly = 0;
+      const flush = () => { if (n > 1) { g.lineTo(col, Y(a)); g.lineTo(col, Y(b)); g.lineTo(col, Y(last)); } };
+      for (let i = i0; i < i1; i++) {
+        const v = s.v[i]; if (v !== v) continue; const x = X(T[i]), c = Math.round(x);
+        if (c === col) { if (v < a) a = v; if (v > b) b = v; last = v; n++; } // vários pontos no mesmo pixel: guarda mínimo e máximo
+        else { flush(); col = c; a = b = last = v; n = 1; pen ? g.lineTo(x, Y(v)) : g.moveTo(x, Y(v)); pen = true; }
+        lx = x; ly = Y(v);
+      }
+      flush(); g.stroke(); if (pen) { g.fillStyle = s.c; g.beginPath(); g.arc(lx, ly, 2.5, 0, 7); g.fill(); ends.push({ s, y: ly }); }
+    }
+    g.restore();
+  });
+  if (direct) { // nome no fim de cada linha, sem encavalar
+    ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 14);
+    const over = (ends.at(-1)?.y ?? 0) - (H - padB - 4); if (over > 0) for (const e of ends) e.y -= over;
+    g.textAlign = "left"; g.textBaseline = "middle";
+    for (const e of ends) { g.fillStyle = e.s.c; g.fillRect(padL + pw + 5, e.y - 4, 8, 8); g.fillStyle = "#000"; g.fillText(e.s.n, padL + pw + 16, e.y, padR - 18); }
+  }
+  geo = { start, end, padL, pw, H, padT, padB, i0, i1, W, X };
+  if (hoverX != null) hover();
+}
+function hover() {
+  const tip = $("tip"); if (hoverX == null || !geo || hoverX < geo.padL || hoverX > geo.padL + geo.pw) { tip.hidden = true; return; }
+  const t = geo.start + (hoverX - geo.padL) / geo.pw * (geo.end - geo.start); let i = lower(T, t); if (i > 0 && (i >= T.length || t - T[i - 1] < T[i] - t)) i--;
+  if (T[i] == null || T[i] < geo.start || T[i] > geo.end) { tip.hidden = true; return; }
+  const x = Math.round(geo.X(T[i])) + 0.5; g.strokeStyle = "#404040"; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, geo.padT); g.lineTo(x, geo.H - geo.padB); g.stroke(); g.setLineDash([]);
+  const near = s => { for (let d = 0; d < 40; d++) { if (Number.isFinite(s.v[i - d])) return s.v[i - d]; if (Number.isFinite(s.v[i + d])) return s.v[i + d]; } return NaN; };
+  tip.innerHTML = `<b>${clock(T[i])}</b><br>` + series.filter(s => s.on).map(s => `<i style="background:${s.c}"></i>${esc(s.n)}: <b>${fmtN(near(s))}</b>`).join("<br>");
+  tip.hidden = false; tip.style.left = `${x > geo.W / 2 ? x - tip.offsetWidth - 10 : x + 14}px`; tip.style.top = "12px";
+}
+function drawLegend() {
+  const box = $("legend"); box.hidden = !series.length; if (!series.length) return;
+  const tb = box.querySelector("tbody");
+  if (legendDirty) { legendDirty = false; tb.innerHTML = series.map((s, k) => `<tr data-k="${k}" class="${s.on ? "" : "off"}"><td><i style="background:${s.on ? s.c : "#c0c0c0"}"></i>${esc(s.n)}</td><td></td><td></td><td></td><td></td></tr>`).join("") + (extra ? `<tr><td colspan="5" class="muted">O gráfico mostra no máximo 8 valores; os demais aparecem só no texto.</td></tr>` : ""); }
+  const a = geo?.i0 ?? 0, z = geo?.i1 ?? T.length;
+  series.forEach((s, k) => {
+    let lo = Infinity, hi = -Infinity, sum = 0, n = 0, last = NaN; for (let i = a; i < z; i++) { const v = s.v[i]; if (v !== v) continue; if (v < lo) lo = v; if (v > hi) hi = v; sum += v; n++; last = v; }
+    const td = tb.rows[k].cells; [last, n ? lo : NaN, n ? hi : NaN, n ? sum / n : NaN].forEach((v, j) => { const x = fmtN(v); if (td[j + 1].textContent !== x) td[j + 1].textContent = x; });
+  });
+}
+$("legend").onclick = e => { const r = e.target.closest("tr[data-k]"); if (!r) return; const s = series[+r.dataset.k]; s.on = !s.on; legendDirty = plotDirty = true; };
+cv.addEventListener("pointermove", e => {
+  const x = e.offsetX; if (drag && geo) { frozen = Math.min(T.at(-1), Math.max(T[0] + span() * 0.2, drag.end - (x - drag.x) / geo.pw * span())); paused(); }
+  hoverX = x; plotDirty = true;
+});
+cv.addEventListener("pointerleave", () => { hoverX = null; $("tip").hidden = true; plotDirty = true; });
+let drag = null;
+cv.addEventListener("pointerdown", e => { if (geo) { drag = { x: e.offsetX, end: geo.end }; cv.setPointerCapture(e.pointerId); } });
+cv.addEventListener("pointerup", () => { drag = null; }); cv.addEventListener("pointercancel", () => { drag = null; });
+cv.addEventListener("wheel", e => { e.preventDefault(); const o = $("span"), i = o.selectedIndex + Math.sign(e.deltaY); if (o.options[i]) { o.selectedIndex = i; plotDirty = true; } }, { passive: false });
+const paused = () => { $("pause").textContent = frozen == null ? "Pausar" : "▶ Ao vivo"; $("pause").classList.toggle("on", frozen != null); plotDirty = true; };
+$("pause").onclick = () => { frozen = frozen == null ? (state === "on" ? now() : T.at(-1) ?? now()) : null; paused(); };
+function csv(sep, comma) {
+  if (!T.length) return say("Ainda não há números no gráfico para salvar.");
+  const f = v => v !== v ? "" : comma ? String(v).replace(".", ",") : String(v), q = s => /["\r\n]|[,;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const out = [["hora", "segundos", ...series.map(s => q(s.n))].join(sep)];
+  for (let i = 0; i < T.length; i++) out.push([clock(T[i]).replace(".", comma ? "," : "."), f(+(T[i] - T[0]).toFixed(3)), ...series.map(s => f(s.v[i]))].join(sep));
+  download(`seriallab_${stampName()}.csv`, (comma ? "\ufeff" : "") + out.join("\r\n") + "\r\n", "text/csv");
+}
+$("saveCsv").onclick = () => csv(";", true); $("saveCsv2").onclick = () => csv(",", false);
+$("savePng").onclick = () => { if (!T.length) return say("Ainda não há gráfico para salvar."); hoverX = null; drawPlot(); cv.toBlob(b => download(`seriallab_${stampName()}.png`, b)); };
+$("clearPlot").onclick = () => { T = []; series = []; extra = false; header = null; frozen = null; paused(); legendDirty = true; };
+
+/* =============================== TELA =============================== */
+const say = html => { const n = $("notice"); n.innerHTML = html; n.hidden = !html; };
+const isFile = location.protocol === "file:";
+function intro() {
+  if ("serial" in navigator) return;
+  if (!isSecureContext) say(`<b>Para usar a USB daqui, baixe o SerialLab para este PC.</b> O navegador só libera a USB para páginas abertas no próprio computador, e você está acessando pela rede (${esc(location.host)}).<br>
+    Clique em <b>💾 Baixar para usar neste PC</b> e abra o arquivo no Chrome ou Edge: é a ferramenta completa num arquivo só, sem internet. No PC onde a Toolbox roda, também serve abrir por <b>http://localhost:${esc(location.port || "3098")}</b>.`);
+  else say("<b>Este navegador não acessa a USB.</b> Abra no <b>Chrome</b> ou <b>Edge</b> de um computador. A <b>Demonstração</b> funciona em qualquer navegador.");
+}
+$("baud").innerHTML = [300, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 74880, 115200, 230400, 250000, 460800, 500000, 921600, 1000000, 2000000].map(b => `<option${b === (cfg.baud || 115200) ? " selected" : ""}>${b}</option>`).join("");
+$("btnConn").onclick = async () => { if (state !== "off") return closeLink(); say(""); try { await openPort(await navigator.serial.requestPort()); } catch (e) { openError(e); } };
+for (const id of ["baud", "dbits", "parity", "sbits"]) $(id).onchange = async () => { if (id === "baud") keep("baud", +$("baud").value); if (link && !link.demo) { const p = link.port; try { await openPort(p); note(`Porta reaberta a ${$("baud").value} baud.`); } catch (e) { openError(e); } } };
+for (const id of ["dtr", "rts"]) $(id).onchange = () => link?.signals({ dtr: $("dtr").checked, rts: $("rts").checked }).catch(e => note(e.message));
+$("btnAdv").onclick = () => { const a = $("adv"); a.hidden = !a.hidden; $("btnAdv").setAttribute("aria-expanded", !a.hidden); $("btnAdv").classList.toggle("on", !a.hidden); };
+$("btnReset").onclick = reset;
+$("btnDemo").onclick = async () => { await closeLink(); link = demoBoard(); setState("on"); };
+const setView = v => { $("main").className = v; for (const b of document.querySelectorAll("[data-v]")) { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-pressed", b.dataset.v === v); } keep("view", v); plotDirty = true; };
+for (const b of document.querySelectorAll("[data-v]")) b.onclick = () => setView(b.dataset.v);
+for (const id of ["stamp", "hex"]) $(id).onchange = () => { domDirty = true; }; $("filter").oninput = () => { domDirty = true; };
+for (const id of ["span", "lanes", "ymin", "ymax"]) $(id).oninput = () => { plotDirty = true; };
+$("fix").onchange = () => { $("fixbox").hidden = !$("fix").checked; plotDirty = true; };
+$("mode").value = cfg.mode ?? "\\n"; if ($("mode").selectedIndex < 0) $("mode").selectedIndex = 0; $("mode").onchange = () => keep("mode", $("mode").value);
+$("send").onclick = sendInput;
+$("cmd").onkeydown = e => {
+  if (e.key === "Enter") { e.preventDefault(); sendInput(); }
+  else if (e.key === "ArrowUp" && hpos > 0) { e.preventDefault(); $("cmd").value = past[--hpos]; }
+  else if (e.key === "ArrowDown") { e.preventDefault(); hpos = Math.min(past.length, hpos + 1); $("cmd").value = past[hpos] ?? ""; }
+};
+$("saveTxt").onclick = () => { if (!lines.length) return say("Ainda não há texto para salvar."); download(`seriallab_${stampName()}.txt`, lines.map(l => `[${clock(l.t)}] ${l.kind === "out" ? "> " : l.kind === "sys" ? "-- " : ""}${shown(l)}`).join("\r\n") + "\r\n", "text/plain"); };
+$("clearTxt").onclick = () => { lines = []; cur = null; domDirty = true; };
+
+const EX = {
+  "Arduino / ESP32 — texto e gráfico": [`// Envia dois sensores e obedece a comandos ("led on", "led off")
+void setup() {
+  Serial.begin(115200);            // use a mesma velocidade no SerialLab
+  pinMode(LED_BUILTIN, OUTPUT);
+}
+
+void loop() {
+  static unsigned long ultimo = 0;
+  if (millis() - ultimo >= 100) {  // 10 leituras por segundo, sem travar
+    ultimo = millis();
+    Serial.print("sensor:");  Serial.print(analogRead(A0));
+    Serial.print(",tensao:"); Serial.println(analogRead(A0) * 5.0 / 1023.0, 3);
+  }
+  if (Serial.available()) {
+    String c = Serial.readStringUntil('\\n');  c.trim();
+    if (c == "led on")  { digitalWrite(LED_BUILTIN, HIGH); Serial.println("LED aceso"); }
+    if (c == "led off") { digitalWrite(LED_BUILTIN, LOW);  Serial.println("LED apagado"); }
+  }
+}`, "No ESP32, troque <b>A0</b> por um pino ADC (ex.: 34) e a conta por <b>* 3.3 / 4095.0</b>. Algumas placas ESP32 não têm <b>LED_BUILTIN</b>: use o número do pino do LED."],
+  "Raspberry Pi Pico — MicroPython": [`# Temperatura interna do Pico no gráfico
+from machine import ADC
+from time import sleep
+
+sensor = ADC(4)                     # sensor de temperatura do chip
+
+while True:
+    volts = sensor.read_u16() * 3.3 / 65535
+    temp = 27 - (volts - 0.706) / 0.001721
+    print("temperatura:%.2f,volts:%.4f" % (temp, volts))
+    sleep(0.2)`, "Salve como <b>main.py</b> na placa para rodar sozinho ao ligar. O Pico usa USB nativa: a velocidade escolhida não importa, mas o <b>DTR</b> precisa ficar ligado."],
+  "Formatos que o gráfico entende": [`temperatura:24.5,umidade:61       nome e valor (recomendado)
+temperatura=24.5 umidade=61       com espaço também serve
+Temp: 24.5 C                      a unidade é ignorada
+24.5,61                           sem nome vira "valor 1", "valor 2"
+{"temp":24.5,"sala":{"luz":300}}  JSON (aparece como sala.luz)
+
+Uma linha só com nomes antes dos números também dá nome às colunas:
+temperatura,umidade
+24.5,61
+24.6,60`, "Use <b>ponto</b> como separador decimal: a vírgula separa um valor do outro. Linhas de texto comum aparecem só na parte de texto."],
+};
+$("exSel").innerHTML = Object.keys(EX).map(k => `<option>${esc(k)}</option>`).join("");
+const showEx = () => { const [c, n] = EX[$("exSel").value]; $("exCode").textContent = c; $("exNote").innerHTML = n; $("exMsg").textContent = ""; };
+$("exSel").onchange = showEx; $("btnCode").onclick = () => { showEx(); $("dlgCode").showModal(); };
+document.querySelector("[data-close]").onclick = () => $("dlgCode").close();
+$("exCopy").onclick = async () => {
+  const t = $("exCode").textContent; let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch { const r = document.createRange(); r.selectNodeContents($("exCode")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); ok = document.execCommand("copy"); }
+  $("exMsg").textContent = ok ? "Copiado." : "Selecione o texto e use Ctrl+C.";
+};
+
+/** Junta página, estilos e fontes num arquivo só (abre do disco, sem Toolbox e sem internet). */
+$("btnOff").hidden = isFile;
+$("btnOff").onclick = async () => {
+  try {
+    const text = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); };
+    const b64 = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); const a = new Uint8Array(await r.arrayBuffer()); let s = ""; for (const x of a) s += String.fromCharCode(x); return btoa(s); };
+    let html = await text("/tools/seriallab/"), css = await text("/vendor/98/98.css"); const tool = await text("/assets/tool98.css");
+    for (const f of ["ms_sans_serif.woff2", "ms_sans_serif_bold.woff2"]) { const d = await b64(`/vendor/98/${f}`); css = css.replaceAll(`url(${f})`, `url(data:font/woff2;base64,${d})`); }
+    css = css.replace(/src:url\(ms_sans_serif(_bold)?\.woff\) format\("woff"\);/g, "").replace(/\/\*# sourceMappingURL.*?\*\//g, "");
+    html = html.replace('<link rel="stylesheet" href="/vendor/98/98.css"><link rel="stylesheet" href="/assets/tool98.css"><script src="/assets/remote.js"><\/script>', () => `<style>${css}</style><style>${tool}</style>`);
+    download("SerialLab.html", html, "text/html");
+    say("<b>SerialLab.html baixado.</b> Abra o arquivo com dois cliques no Chrome ou Edge e clique em <b>Escolher porta…</b>.");
+  } catch (e) { say(`Não consegui montar o arquivo: ${esc(e.message)}`); }
+};
+
+let lastSec = now(), lastLines = 0;
+function frame() {
+  paintTerm();
+  if ($("main").className !== "t" && (plotDirty || (state === "on" && frozen == null && T.length))) { plotDirty = false; drawPlot(); }
+  const t = now(); if (t - lastSec >= 0.5) {
+    $("stRx").textContent = `${fmtB(rx)} recebidos · ${fmtB(tx)} enviados`; $("stRate").textContent = `${Math.round((lineCount - lastLines) / (t - lastSec))} linhas/s`; lastSec = t; lastLines = lineCount; drawLegend();
+  } else if (legendDirty) drawLegend();
+  requestAnimationFrame(frame);
+}
+new ResizeObserver(() => { plotDirty = true; }).observe($("plotwrap"));
+addEventListener("pagehide", () => { link?.close(); });
+setView(cfg.view || "b"); drawMacros(); setState("off"); intro(); requestAnimationFrame(frame);
+</script>
+</body></html>

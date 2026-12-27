@@ -1,0 +1,7 @@
+{
+  "title": "GearForge — gerador de engrenagens",
+  "description": "Desenhe pares de engrenagens, coroas internas e cremalheiras: veja girando em 2D e 3D, com avisos de encaixe, e exporte em STL (impressora 3D), SVG e DXF (corte a laser) ou molde em papel 1:1.",
+  "icon": "⚙️",
+  "order": 2,
+  "category": "Mecânica"
+}

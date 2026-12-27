@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GearForge</title>
+<link rel="stylesheet" href="/vendor/98/98.css"><link rel="stylesheet" href="/assets/tool98.css"><script src="/assets/remote.js"></script>
+<style>
+  html, body { height: 100%; }
+  body { display: grid; grid-template-columns: 318px minmax(0, 1fr); gap: 6px; padding: 6px; overflow: hidden; }
+  button { min-width: 0; padding: 0 10px; }
+  button.on { box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080; font-weight: bold; }
+  .seg { display: inline-flex; }
+  #side { overflow-y: auto; min-height: 0; padding-right: 2px; }
+  #side fieldset { margin: 0 0 6px; padding: 6px 8px 8px; }
+  .f { display: grid; grid-template-columns: 1fr 150px; gap: 5px 8px; align-items: center; }
+  .f + .f { margin-top: 5px; }
+  .f label { min-width: 0; } .f .u { display: flex; gap: 5px; align-items: center; min-width: 0; }
+  .f input[type=number] { width: 72px; } .f select { width: 100%; min-width: 0; }
+  #view { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
+  #stage { flex: 1; min-height: 160px; position: relative; background: #fff; overflow: hidden; box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a; }
+  #stage canvas { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); touch-action: none; cursor: grab; }
+  #stage canvas:active { cursor: grabbing; }
+  #msg3d { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+  #bottom { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 6px; flex: none; }
+  #bottom fieldset { margin: 0; }
+  #res table { width: 100%; } #res td { padding: 1px 6px; vertical-align: top; } #res td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: bold; } #res th { text-align: right; padding: 1px 6px; } #res th:first-child { text-align: left; }
+  #resbox { max-height: 192px; overflow-y: auto; }
+  #warn { list-style: none; margin: 0 0 6px; padding: 0; } #warn li { padding: 4px 6px; margin-bottom: 4px; background: #ffffe1; border: 1px solid #808080; user-select: text; } #warn li.bad { background: #ffe3e0; border-color: #a00000; } #warn li.good { background: #e6f6e6; border-color: #2a7a2a; }
+  .sw { display: inline-block; width: 10px; height: 10px; border: 1px solid #333; margin-right: 5px; vertical-align: -1px; }
+  dialog { padding: 0; border: 0; width: min(460px, 94vw); background: transparent; } dialog::backdrop { background: #0006; }
+  @media (max-width: 860px) { body { display: flex; flex-direction: column; overflow: auto; height: auto; } #side { overflow: visible; } #stage { height: 60vw; min-height: 260px; flex: none; } #bottom { grid-template-columns: minmax(0, 1fr); } #view { order: -1; } }
+</style>
+</head><body>
+
+<div id="side">
+  <fieldset><legend>Conjunto</legend>
+    <div class="f"><label for="preset">Começar de:</label><select id="preset"></select></div>
+    <div class="f"><label for="type">Tipo:</label><select id="type"><option value="ext">Par de engrenagens</option><option value="int">Pinhão + coroa interna</option><option value="rack">Pinhão + cremalheira</option></select></div>
+    <div class="f"><label for="z1"><i class="sw" style="background:#9db4d6"></i>Dentes do pinhão:</label><input type="number" id="z1" min="5" max="200" step="1"></div>
+    <div class="f" data-for="ext int"><label for="z2"><i class="sw" style="background:#e3c08a"></i><span id="z2l">Dentes da maior:</span></label><input type="number" id="z2" min="5" max="300" step="1"></div>
+    <div class="f" data-for="rack"><label for="zr"><i class="sw" style="background:#e3c08a"></i>Dentes da cremalheira:</label><input type="number" id="zr" min="3" max="200" step="1"></div>
+    <div class="f"><label for="m" title="Tamanho do dente: diâmetro primitivo ÷ número de dentes. As duas peças precisam do mesmo módulo.">Módulo (tamanho do dente):</label><span class="u"><input type="number" id="m" min="0.2" max="20" step="0.25" list="mods"> mm</span></div>
+    <datalist id="mods"><option>0.5</option><option>0.8</option><option>1</option><option>1.25</option><option>1.5</option><option>2</option><option>2.5</option><option>3</option><option>4</option><option>5</option></datalist>
+    <div class="f"><label for="h">Espessura:</label><span class="u"><input type="number" id="h" min="0.5" max="200" step="0.5"> mm</span></div>
+    <div class="row" style="margin-top:6px"><button id="btnMeasure">Copiar uma engrenagem que eu já tenho…</button></div>
+  </fieldset>
+  <fieldset><legend>Dentes</legend>
+    <div class="f" data-for="ext int"><label for="teeth">Forma:</label><select id="teeth"><option value="straight">Retos</option><option value="helical">Helicoidais (mais silenciosos)</option><option value="herring">Espinha de peixe</option></select></div>
+    <div class="f" id="betaRow"><label for="beta">Inclinação:</label><span class="u"><input type="number" id="beta" min="5" max="45" step="1"> °</span></div>
+    <div class="f"><label for="alpha" title="20° é o padrão atual. Use 14,5° só para casar com peça antiga.">Ângulo de pressão:</label><select id="alpha"><option value="14.5">14,5° (antigo)</option><option value="20">20° (padrão)</option><option value="25">25° (mais forte)</option></select></div>
+    <div class="f"><label for="backlash" title="Espaço livre entre os dentes. Impressora 3D: 0,1 a 0,25 mm. Laser: 0,05 a 0,1 mm.">Folga entre dentes:</label><span class="u"><input type="number" id="backlash" min="0" max="2" step="0.05"> mm</span></div>
+    <div style="margin-top:7px"><input type="checkbox" id="shift"><label for="shift" title="Desloca o perfil para o dente não ficar fino na base quando há poucos dentes">Reforçar a base quando há poucos dentes</label></div>
+  </fieldset>
+  <fieldset id="g1box"><legend><i class="sw" style="background:#9db4d6"></i>Pinhão: furo e corpo</legend><div data-body="b1"></div></fieldset>
+  <fieldset id="g2box" data-for="ext"><legend><i class="sw" style="background:#e3c08a"></i>Maior: furo e corpo</legend><div data-body="b2"></div></fieldset>
+  <fieldset data-for="int"><legend><i class="sw" style="background:#e3c08a"></i>Coroa</legend>
+    <div class="f"><label for="rim">Largura da borda:</label><span class="u"><input type="number" id="rim" min="1" max="100" step="0.5"> mm</span></div>
+    <div class="f"><label for="bolts">Furos de fixação:</label><span class="u"><input type="number" id="bolts" min="0" max="24" step="1" style="width:48px"> de <input type="number" id="boltD" min="1" max="20" step="0.1" style="width:52px" aria-label="Diâmetro dos furos"></span></div>
+  </fieldset>
+  <fieldset data-for="rack"><legend><i class="sw" style="background:#e3c08a"></i>Cremalheira</legend>
+    <div class="f"><label for="rackBase">Altura da base:</label><span class="u"><input type="number" id="rackBase" min="1" max="100" step="0.5"> mm</span></div>
+  </fieldset>
+</div>
+
+<div id="view">
+  <div class="row">
+    <span class="seg" role="group" aria-label="Visão"><button data-v="2d">2D</button><button data-v="3d">3D</button></span>
+    <button id="play">Pausar</button>
+    <label for="speed">Velocidade:</label><input type="range" id="speed" min="0.2" max="20" step="0.2" style="width:110px">
+    <input type="checkbox" id="guides"><label for="guides" title="Círculos primitivos, linha de ação e pontos de contato">Mostrar o contato</label>
+    <button id="fit">Ajustar à tela</button><button id="zoomT">Ver os dentes de perto</button>
+  </div>
+  <div id="stage"><canvas id="c2"></canvas><canvas id="c3" hidden></canvas><div id="msg3d" hidden></div></div>
+  <div id="bottom">
+    <fieldset id="res"><legend>Medidas</legend><div id="resbox"></div>
+      <div class="row" style="margin-top:6px"><label for="rpm">Entrada no pinhão:</label><input type="number" id="rpm" min="0" step="10" style="width:64px"> rpm <input type="number" id="tq" min="0" step="0.1" style="width:60px" aria-label="Torque"> N·m <span id="out"></span></div>
+    </fieldset>
+    <fieldset><legend>Conferir e exportar</legend>
+      <ul id="warn"></ul>
+      <div class="row"><b>Impressora 3D:</b> <button id="stl1">STL do pinhão</button><button id="stl2">STL da maior</button></div>
+      <div class="row" style="margin-top:6px" id="cut"><b>Corte 2D:</b> <button id="svg">SVG</button><button id="dxf">DXF</button><button id="print">Imprimir molde 1:1</button>
+        <span class="u"><label for="kerf" title="Largura que o laser ou a fresa come. As peças saem maiores e os furos menores para compensar.">Largura do corte:</label> <input type="number" id="kerf" min="0" max="6" step="0.05" style="width:56px"> mm</span></div>
+      <p id="msg" class="muted" style="margin:6px 0 0"></p>
+    </fieldset>
+  </div>
+</div>
+
+<dialog id="dlg"><div class="window"><div class="title-bar"><div class="title-bar-text">Copiar uma engrenagem que eu já tenho</div><div class="title-bar-controls"><button aria-label="Close" id="dClose"></button></div></div>
+  <div class="window-body">
+    <p>Conte os dentes e meça com o paquímetro o <b>diâmetro de fora</b> (de ponta a ponta dos dentes). Se quebrou um dente, conte o espaço dele também.</p>
+    <div class="f" style="margin-top:8px"><label for="qz">Número de dentes:</label><input type="number" id="qz" min="5" max="300" value="24"></div>
+    <div class="f"><label for="qd">Diâmetro de fora:</label><span class="u"><input type="number" id="qd" min="1" step="0.05" value="38.8"> mm</span></div>
+    <p id="qout" style="margin:10px 0"></p>
+    <p class="muted">Serve para dentes retos. Peças em polegadas usam DP: módulo = 25,4 ÷ DP. Antes de imprimir a peça final, faça um teste fino (2 mm) e encaixe no par.</p>
+    <div class="row" style="justify-content:flex-end;margin-top:8px"><button id="quse" class="default">Usar no pinhão</button></div>
+  </div></div></dialog>
+
+<script type="module" src="app.js"></script>
+</body></html>

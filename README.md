@@ -22,9 +22,11 @@ Central pessoal de ferramentas que roda **só no seu computador** (http://localh
 | 🔌 Bitolas de fio | AWG ↔ mm² ↔ diâmetro, corrente (NBR 5410), queda de tensão | — |
 | 📘 Guia visual de eletrônica e elétrica | 46 páginas interativas, 72 projetos, 37 calculadoras — abre em nova aba | — |
 | ⚙️ MechLab — guia visual de mecânica | 45 páginas animadas e interativas (com câmera lenta): alavancas, polias, atrito, torque; engrenagens, planetário, correias, diferencial, embreagem e câmbio; biela, came, 4 barras, juntas, cardã, catraca/cruz de malta, parafusos/rebites/solda; mola-amortecedor, suspensões, direção Ackermann, freio com ABS, motor 4 tempos; cavaco, cisalhamento, torno/fresa/furadeira, serras, plasma/laser/jato d'água; pressão, Pascal, Bernoulli, bombas, sifão/golpe de aríete; circuito hidráulico 4/3, cilindros, válvulas, macaco; compressor/FRL, válvula 5/2 e lógica, Boyle, vácuo; rolamentos, ensaio de tração, vigas, molas — abre em nova aba | — |
+| ⚙️ GearForge | Gerador de engrenagens: pares, coroa interna e cremalheira; dentes retos, helicoidais e espinha de peixe; animação 2D/3D com ponto de contato, aviso de encaixe, medidas para conferir no paquímetro; exporta STL, SVG, DXF e molde em papel 1:1 | offline (three.js incluso) |
 | 🔌 Pinagem de conectores | 42 conectores com desenho clicável e cores de fio: USB (A/C/micro/mini), HDMI, DP, VGA, DVI, RJ45/RJ11, áudio, ATX/EPS/PCIe/SATA/Molex, GPIO, ISP, SWD, OBD-II e antigos (serial, paralela, PS/2, AT, MIDI, SCART, IDE, disquete, game port, fonte AT…) | — |
 | 🔬 Simulador de circuitos | CircuitJS (Falstad, online) + calculadoras offline **com o esquema do circuito desenhado ao vivo**: Ohm, divisor, LED, código de cores, série/paralelo, RC/RL, LC, 555, bobinas | — |
 | 🟩 PerfBoard | Planejador de placa perfurada: componentes furo a furo (biblioteca + personalizados), fios/jumpers e trilhas de solda, auto-rota a partir das ligações, lista de materiais (CSV), PNG 2D/3D e visão 3D | three.js (já incluso) |
+| 🔌 SerialLab | Monitor serial para Arduino, ESP32 e Pico direto no navegador (Chrome/Edge): texto e HEX, comandos rápidos, gráfico ao vivo de até 8 valores, CSV/PNG, reconexão automática, modo demonstração | offline |
 | 📊 Monitor de desempenho | Consumo de hardware em tempo real: CPU (por núcleo), memória, rede e discos | — |
 | 🪛 Ferramentas do Windows | Comandos para copiar e arquivos para baixar: WinUtil (Chris Titus) e atualização forçada do Windows (script próprio, baixado pela rede em `/win/update.ps1`). A Toolbox não executa nada | — |
 | 📡 Dispositivos na rede | IP, nome, fabricante e MAC dos aparelhos — marca **você** (quem está acessando) e o **servidor** da Toolbox; faixa pela máscara (até /16) | sondagem TCP + tabela ARP do Windows |
@@ -85,6 +87,12 @@ Para iniciar junto com o Windows: `Win + R` → `shell:startup` → cole ali um 
   - **Loja entre as waves:** armas novas, novos tiers e melhorias da run (dano, cadência, alcance, juros, ímã…), com ofertas aleatórias e troca paga.
   - **11 inimigos**, um novo a cada 5 waves (Grunt e Scout no começo; Swarm na 5, Brute na 10, Flyer na 15, Warden na 20, Mender na 25, Splitter na 30, Juggernaut na 35, Phaser na 40, Wraith na 45) e um chefe a cada 10 waves.
   - **Laboratório:** ao perder, a run recomeça e você ganha ◆ Data para upgrades permanentes — caros de propósito (o 1º nível custa mais ou menos uma run mediana). Salvo no servidor, por aparelho (`data\saves`).
+
+## Bancada
+
+- **🔌 SerialLab:** o navegador só libera a USB para páginas abertas no próprio computador. No PC da Toolbox, abra por `http://localhost:3098`. Em outro PC da rede, clique em **💾 Baixar para usar neste PC**: vem um `SerialLab.html` único, que abre do disco e funciona sem a Toolbox e sem internet.
+  - "Porta ocupada" quase sempre é o Monitor Serial do Arduino IDE aberto: feche-o antes.
+- **⚙️ GearForge:** no corte a laser, preencha a **largura do corte** (as peças saem maiores para compensar). No molde em papel, imprima em **100% / tamanho real** e confira a linha de 50 mm com a régua.
 
 ## Chat
 
