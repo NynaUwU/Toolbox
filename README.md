@@ -65,7 +65,7 @@ Para iniciar junto com o Windows: `Win + R` → `shell:startup` → cole ali um 
 - **Modo demonstração:** sem dongle, um simulador gera sinais de teste (FM, aviação, APRS, DTMF, controle 433, ADS-B, satélite, TV, WWV).
 - Gravações: `Output\Rádio` (áudio), `Output\SDR\IQ`, `Output\SDR\Capturas`, `Output\SDR\Logs`, `Output\Satélites`.
 
-## Modo jogo, NetCyties, BlockVerse e Rogue Bastion
+## Modo jogo: NetCyties, BlockVerse, Rogue Bastion e BeigeWorks
 
 - Botão **🎮 Modo jogo** no topo: tema escuro hi-tech e a barra lateral passa a mostrar só os jogos (🧰 volta às ferramentas).
 - **NetCyties**: city builder isométrico — cada aparelho da rede (cada IP) é dono de uma cidade e só ele pode construir nela; as outras podem ser visitadas.
@@ -90,6 +90,11 @@ Para iniciar junto com o Windows: `Win + R` → `shell:startup` → cole ali um 
   - **Loja entre as waves:** armas novas, novos tiers e melhorias da run (dano, cadência, alcance, juros, ímã…), com ofertas aleatórias e troca paga.
   - **11 inimigos**, um novo a cada 5 waves (Grunt e Scout no começo; Swarm na 5, Brute na 10, Flyer na 15, Warden na 20, Mender na 25, Splitter na 30, Juggernaut na 35, Phaser na 40, Wraith na 45) e um chefe a cada 10 waves.
   - **Laboratório:** ao perder, a run recomeça e você ganha ◆ Data para upgrades permanentes — caros de propósito (o 1º nível custa mais ou menos uma run mediana). Salvo no servidor, por aparelho (`data\saves`).
+- **BeigeWorks**: automação cooperativa — uma fábrica dos anos 90, do minério ao PC bege.
+  - Extratores, esteiras (divisor, separador, cruzamento automático), fornos, montadoras com 20 receitas, energia a carvão ou solar, depósitos e doca. 15 contratos liberam tudo aos poucos; depois, encomendas sem fim, pedidos avulsos e melhorias.
+  - **Todos na mesma fábrica:** dinheiro, contratos e construções são de todos, com o cursor de cada um visível. Dá para criar até 12 fábricas; apagar, só no PC da Toolbox. Funciona no celular.
+  - A fábrica para quando ninguém está nela. Salva em `data\beigeworks` a cada 30 s e quando o último sai.
+  - Técnico: `tools/beigeworks/sim.mjs` roda igual no servidor e em cada navegador (só inteiros e sorteio próprio); pela rede passam só os comandos. Mudou regra, aumente `VER`.
 
 ## Bancada
 

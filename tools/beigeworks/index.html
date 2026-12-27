@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>BeigeWorks</title>
+<link rel="stylesheet" href="/vendor/98/98.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  body { background: #c0c0c0; font-family: "Pixelated MS Sans Serif", Arial, sans-serif; font-size: 11px; }
+  [hidden] { display: none !important; }
+  button { min-width: 0; padding: 0 8px; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  .menubar { display: flex; padding: 1px 2px; flex: none; position: relative; z-index: 30; align-items: center; }
+  .mi { padding: 3px 7px; position: relative; } .mi:hover, .mi.open { background: #000080; color: #fff; }
+  .dropdown { position: absolute; left: 0; top: 100%; background: #c0c0c0; color: #000; min-width: 200px; padding: 2px; z-index: 40; display: none; box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #dfdfdf, inset -2px -2px grey, inset 2px 2px #fff; }
+  .mi.open .dropdown { display: block; }
+  .dropdown div { padding: 4px 14px 4px 22px; position: relative; white-space: nowrap; display: flex; justify-content: space-between; gap: 18px; } .dropdown div:hover { background: #000080; color: #fff; }
+  .dropdown div.check::before { content: "✓"; position: absolute; left: 7px; } .dropdown hr { border: 0; border-top: 1px solid grey; border-bottom: 1px solid #fff; margin: 3px 1px; } .dropdown kbd { font: inherit; opacity: .75; }
+  #hud { margin-left: auto; display: flex; gap: 10px; align-items: center; padding-right: 6px; } #hud b { font-size: 13px; font-variant-numeric: tabular-nums; }
+  #pw { display: inline-block; width: 74px; height: 12px; background: #000; border: 1px solid #808080; vertical-align: -2px; position: relative; } #pw i { position: absolute; left: 0; top: 0; bottom: 0; background: #0c0; }
+  #field { flex: 1; position: relative; min-height: 0; overflow: hidden; background: #0b1a1a; box-shadow: inset -1px -1px #fff, inset 1px 1px grey, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a; }
+  #cv { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); touch-action: none; display: block; outline: none; }
+  #bar { flex: none; display: flex; gap: 2px; padding: 3px; overflow-x: auto; align-items: stretch; }
+  .tool { position: relative; width: 50px; height: 50px; flex: none; padding: 2px; display: flex; align-items: center; justify-content: center; } .tool img, .tool canvas { width: 32px; height: 32px; margin-bottom: 9px; }
+  .tool small { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font-size: 10px; } .tool kbd { position: absolute; left: 4px; top: 2px; font-size: 9px; color: #555; font-family: inherit; }
+  .tool.on { box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px grey; background: #dcdcdc; } .tool.poor small { color: #a00000; } .tool.new::after { content: "novo"; position: absolute; right: 1px; top: 1px; background: #ffd21f; font-size: 9px; padding: 0 2px; border: 1px solid #000; }
+  .vsep { width: 2px; margin: 3px 2px; border-left: 1px solid grey; border-right: 1px solid #fff; flex: none; }
+  .status-bar { flex: none; margin: 0 2px 2px; } .status-bar-field { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .win { position: absolute; z-index: 5; max-width: calc(100% - 8px); max-height: calc(100% - 8px); display: flex; flex-direction: column; box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #dfdfdf, inset -2px -2px grey, inset 2px 2px #fff, 3px 3px 0 #0004; } .win > .title-bar { touch-action: none; cursor: default; flex: none; } .win > .window-body { overflow: auto; margin: 6px; min-height: 0; }
+  #wGoal { right: 6px; top: 6px; width: 246px; } #wProp { left: 6px; top: 6px; width: 252px; } #wMap { right: 6px; bottom: 6px; } #wStat { left: 60px; top: 30px; width: 400px; } #wUp { left: 80px; top: 40px; width: 420px; } #wPow { left: 100px; top: 50px; width: 330px; } #wHelp { left: 40px; top: 20px; width: 520px; }
+  .it { display: inline-flex; align-items: center; gap: 4px; } .it img { width: 20px; height: 20px; }
+  .need { display: grid; grid-template-columns: 24px 1fr auto; gap: 2px 6px; align-items: center; margin: 5px 0; } .need img { width: 24px; height: 24px; grid-row: span 2; } .need .pb { grid-column: 2 / -1; height: 9px; background: #fff; box-shadow: inset 1px 1px grey, inset -1px -1px #fff; } .need .pb i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #000080 0 7px, transparent 7px 9px); }
+  .order { border-top: 1px solid grey; box-shadow: inset 0 1px #fff; padding-top: 5px; margin-top: 5px; } .order button { height: 18px; min-height: 0; padding: 0 5px; }
+  .muted { color: #555; } .good { color: #006400; } .bad { color: #a00000; } .row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; } p { margin: 5px 0; }
+  .recs { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 3px; margin: 4px 0; } .recs button { height: 40px; padding: 2px; } .recs img { width: 30px; height: 30px; } .recs button.on { box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px grey; background: #fff; }
+  .flow { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; background: #fff; padding: 5px; box-shadow: inset -1px -1px #fff, inset 1px 1px grey; } .flow span { display: inline-flex; align-items: center; } .flow img { width: 24px; height: 24px; } .flow b { font-size: 12px; }
+  .grid-t { width: 100%; border-collapse: collapse; } .grid-t td { padding: 1px 5px; } .grid-t td:nth-child(n+2) { text-align: right; font-variant-numeric: tabular-nums; } .grid-t img { width: 18px; height: 18px; vertical-align: -5px; } .grid-t th { text-align: right; padding: 1px 5px; position: sticky; top: 0; } .grid-t th:first-child { text-align: left; }
+  #powG { background: #000; width: 100%; height: 110px; display: block; }
+  #tips { position: absolute; left: 50%; transform: translateX(-50%); bottom: 8px; z-index: 4; display: flex; gap: 6px; align-items: center; background: #ffffe1; border: 1px solid #000; padding: 4px 8px; max-width: 94%; flex-wrap: wrap; justify-content: center; }
+  #pill { position: absolute; right: 6px; top: 6px; z-index: 4; height: 30px; display: flex; align-items: center; gap: 5px; padding: 0 8px; } #pill img { width: 22px; height: 22px; }
+  #toasts { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 8; display: flex; flex-direction: column; gap: 5px; align-items: center; pointer-events: none; } .toast { background: #ffffe1; border: 1px solid #000; padding: 4px 10px; box-shadow: 2px 2px 0 #0005; } .toast.bad { background: #ffe3e0; }
+  #cele { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); width: min(340px, 94%); z-index: 9; } #cele .big { font-size: 15px; font-weight: bold; }
+  #start { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: #008080; } #start .window { width: min(470px, 96%); max-height: 96%; display: flex; flex-direction: column; } #start .window-body { overflow: auto; }
+  #logo { display: flex; gap: 12px; align-items: center; background: #fff; padding: 10px; box-shadow: inset -1px -1px #fff, inset 1px 1px grey; margin-bottom: 8px; } #logo img { width: 56px; height: 56px; image-rendering: auto; } #logo b { font: bold 26px "Pixelated MS Sans Serif", Arial; }
+  #rooms { background: #fff; min-height: 90px; max-height: 210px; overflow: auto; box-shadow: inset -1px -1px #fff, inset 1px 1px grey, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a; padding: 3px; } .room { display: flex; gap: 8px; align-items: center; padding: 5px 6px; } .room:hover { background: #e4e8ff; } .room .g { flex: 1; min-width: 0; } .room b { font-size: 12px; }
+  input[type=text] { user-select: text; -webkit-user-select: text; }
+  @media (max-width: 700px) { .tool { width: 46px; height: 48px; } .tool kbd { display: none; } #wGoal { width: 214px; } #stTile, #hud .lbl { display: none; } #tips { bottom: 4px; } .mi { padding: 5px 6px; } #hud { gap: 6px; } #pw { width: 44px; } }
+</style>
+</head><body>
+<div id="app">
+  <div class="menubar" id="menu">
+    <div class="mi" data-m>Fábrica<div class="dropdown"><div data-a="rooms">Trocar de fábrica…</div><hr><div data-a="help">Como jogar <kbd>F1</kbd></div></div></div>
+    <div class="mi" data-m>Janelas<div class="dropdown"><div data-w="wGoal">Contrato e pedidos <kbd>J</kbd></div><div data-w="wUp">Melhorias <kbd>U</kbd></div><div data-w="wStat">Produção <kbd>P</kbd></div><div data-w="wPow">Monitor de energia <kbd>L</kbd></div><div data-w="wMap">Mapa <kbd>M</kbd></div></div></div>
+    <div class="mi" data-m>Exibir<div class="dropdown"><div data-a="home">Ir para a doca <kbd>H</kbd></div><div data-a="zin">Aproximar <kbd>+</kbd></div><div data-a="zout">Afastar <kbd>−</kbd></div><hr><div data-o="area">Alcance dos postes</div><div data-o="alert">Avisos nas máquinas</div><div data-o="sound">Sons</div></div></div>
+    <div id="hud"><span title="Dinheiro da fábrica"><b id="money">$ 0</b></span><span title="Energia usada / disponível"><span class="lbl">Energia </span><span id="pw"><i></i></span></span></div>
+  </div>
+  <div id="field"><canvas id="cv" tabindex="0"></canvas>
+    <div class="window win" id="wGoal"><div class="title-bar"><div class="title-bar-text">Contrato</div><div class="title-bar-controls"><button aria-label="Close" data-x></button></div></div><div class="window-body" id="goal"></div></div>
+    <div class="window win" id="wProp" hidden><div class="title-bar"><div class="title-bar-text">Propriedades</div><div class="title-bar-controls"><button aria-label="Close" data-x></button></div></div><div class="window-body" id="prop"></div></div>
+    <div class="window win" id="wMap" hidden><div class="title-bar"><div class="title-bar-text">Mapa</div><div class="title-bar-controls"><button aria-label="Close" data-x></button></div></div><div class="window-body"><canvas id="map" width="192" height="192" style="display:block;background:#000;touch-action:none"></canvas><div class="row" id="finds" style="margin-top:5px;max-width:192px"></div></div></div>
+    <div class="window win" id="wStat" hidden><div class="title-bar"><div class="title-bar-text">Produção</div><div class="title-bar-controls"><button aria-label="Close" data-x></button></div></div><div class="window-body" id="stat"></div></div>
+    <div class="window win" id="wUp" hidden><div class="title-bar"><div class="title-bar-text">Melhorias</div><div class="title-bar-controls"><button aria-label="Close" data-x></button></div></div><div class="window-body" id="ups"></div></div>
+    <div class="window win" id="wPow" hidden><div class="title-bar"><div class="title-bar-text">Monitor de energia</div><div class="title-bar-controls"><button aria-label="Close" data-x></button></div></div><div class="window-body"><canvas id="powG" width="330" height="110"></canvas><div id="pows" style="margin-top:6px"></div></div></div>
+    <div class="window win" id="wHelp" hidden><div class="title-bar"><div class="title-bar-text">Como jogar</div><div class="title-bar-controls"><button aria-label="Close" data-x></button></div></div><div class="window-body" id="help"></div></div>
+    <div class="window win" id="cele" hidden><div class="title-bar"><div class="title-bar-text">Contrato cumprido!</div><div class="title-bar-controls"><button aria-label="Close" id="celeX"></button></div></div><div class="window-body" id="celeB"></div></div>
+    <button id="pill" hidden title="Abrir o contrato (J)"></button>
+    <div id="tips" hidden></div><div id="toasts"></div>
+    <div id="start"><div class="window"><div class="title-bar"><div class="title-bar-text">BeigeWorks</div></div><div class="window-body">
+      <div id="logo"></div>
+      <div class="row" style="margin-bottom:6px"><label for="nick">Seu nome:</label><input type="text" id="nick" maxlength="24" style="flex:1"></div>
+      <p>Escolha uma fábrica:</p><div id="rooms"></div>
+      <div class="row" style="margin-top:8px"><input type="text" id="newName" maxlength="32" placeholder="Nome da fábrica nova" style="flex:1" aria-label="Nome da fábrica nova"><button id="newBtn">Criar fábrica</button></div><p id="stMsg" class="muted">Conectando…</p>
+    </div></div></div>
+  </div>
+  <div id="bar" class="window" role="toolbar" aria-label="Construções"></div>
+  <div class="status-bar"><p class="status-bar-field" id="stTile">&nbsp;</p><p class="status-bar-field" id="stWho">&nbsp;</p></div>
+</div>
+<script type="module" src="game.js"></script>
+</body></html>

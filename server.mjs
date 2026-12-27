@@ -25,6 +25,7 @@ import * as clock from "./lib/clock.mjs";
 import { attachChat, verifyUser, knownUser, pushEach, postFile, setFilesProvider } from "./lib/chat.mjs";
 import * as share from "./lib/fileshare.mjs";
 import { attachBlockverse } from "./lib/blockverse.mjs";
+import { attachBeigeworks } from "./lib/beigeworks.mjs";
 import * as cities from "./lib/cities.mjs";
 import * as orbits from "./lib/orbits.mjs";
 import * as mdns from "./lib/mdns.mjs";
@@ -468,6 +469,7 @@ function onUpgrade(req, socket, head) {
   if (req.url.startsWith("/ws/sdr")) wss.handleUpgrade(req, socket, head, ws => hub.attach(ws, req));
   else if (req.url.startsWith("/ws/chat")) chatWss.handleUpgrade(req, socket, head, ws => attachChat(ws, req));
   else if (req.url.startsWith("/ws/blockverse")) chatWss.handleUpgrade(req, socket, head, ws => attachBlockverse(ws, req));
+  else if (req.url.startsWith("/ws/beigeworks")) chatWss.handleUpgrade(req, socket, head, ws => attachBeigeworks(ws, req));
   else socket.destroy();
 }
 httpServer.on("upgrade", onUpgrade);
