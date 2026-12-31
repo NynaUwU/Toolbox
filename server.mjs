@@ -29,6 +29,7 @@ import { attachBeigeworks } from "./lib/beigeworks.mjs";
 import * as cities from "./lib/cities.mjs";
 import * as orbits from "./lib/orbits.mjs";
 import * as mdns from "./lib/mdns.mjs";
+import * as compat from "./lib/compat/index.mjs";
 
 const PORT = Number(process.env.TOOLBOX_PORT) || 3098;
 const HOST = "0.0.0.0"; // aceita conexões da rede local (ver lib/access.mjs)
@@ -69,6 +70,8 @@ app.post("/api/settings/lan", access.localOnly, (req, res) => {
 });
 
 // ---------- Arquivos estáticos ----------
+app.use(compat.middleware); // navegador antigo (TV, projetor): recebe tudo convertido; os atuais passam direto
+setTimeout(compat.clean, 60000).unref();
 app.use("/vendor/98", express.static(path.join(ROOT, "node_modules", "98.css", "dist")));
 app.get("/vendor/satellite.js", (req, res) => res.sendFile(path.join(ROOT, "node_modules", "satellite.js", "dist", "satellite.min.js")));
 app.get("/vendor/topojson.js", (req, res) => res.sendFile(path.join(ROOT, "node_modules", "topojson-client", "dist", "topojson-client.min.js")));

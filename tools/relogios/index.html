@@ -39,6 +39,8 @@
 <div id="log"></div>
 <script type="module">
 import { SdrPanel, SdrLog } from "/assets/sdr98.js";
+// "GMT-3": navegador antigo (Chromium < 95) só conhece "short"
+const OFFSET = (() => { try { new Intl.DateTimeFormat("pt-BR", { timeZoneName: "shortOffset" }); return "shortOffset"; } catch { return "short"; } })();
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -87,7 +89,7 @@ function tickClocks() {
     const z = el.dataset.z;
     el.querySelector(".t").textContent = now.toLocaleTimeString("pt-BR", { timeZone: z });
     el.querySelector(".d").textContent = now.toLocaleDateString("pt-BR", { timeZone: z, weekday: "short", day: "2-digit", month: "short" }) + " · " +
-      (new Intl.DateTimeFormat("pt-BR", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(now).find(p => p.type === "timeZoneName")?.value || "");
+      (new Intl.DateTimeFormat("pt-BR", { timeZone: z, timeZoneName: OFFSET }).formatToParts(now).find(p => p.type === "timeZoneName")?.value || "");
   }
 }
 renderClocks(); setInterval(tickClocks, 100); check(); setInterval(check, 10 * 60000);

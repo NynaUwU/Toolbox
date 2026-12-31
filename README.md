@@ -125,6 +125,12 @@ Para iniciar junto com o Windows: `Win + R` → `shell:startup` → cole ali um 
 - Todo arquivo gerado tem um botão **⬇ Baixar** — funciona no PC da Toolbox e em qualquer aparelho da rede.
 - Na primeira vez, o Firewall do Windows pergunta sobre o `node.exe`: permita em **Redes privadas**.
 
+## Navegadores antigos (TV, projetor, tablet)
+
+- Quem abre com um motor antigo (Chromium 66 a 93, Safari antes do 16) recebe as páginas convertidas na hora pelo Babel (`lib/compat/`). A primeira abertura de cada página demora um pouco; depois fica guardada em `data/compat`.
+- Navegador atual não passa por isso. Pode escrever ferramentas com JavaScript moderno normalmente.
+- O que a conversão não cobre: funções novas do navegador que não estão em `public/assets/compat.js`.
+
 ## Atualizações automáticas (sem git)
 
 - Ao iniciar e a cada 30 min, a Toolbox consulta o GitHub. Se houver commit novo e nenhuma tarefa rodando, baixa o zip, substitui os arquivos e reinicia (a página recarrega sozinha).
