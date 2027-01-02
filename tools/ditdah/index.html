@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DitDah</title>
+<link rel="stylesheet" href="/vendor/98/98.css"><link rel="stylesheet" href="/assets/tool98.css"><script src="/assets/remote.js"></script>
+<style>
+  body { display: flex; flex-direction: column; min-height: 100%; height: auto; }
+  button { min-width: 0; padding: 0 10px; }
+  button.on { box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080; font-weight: bold; }
+  .panel { flex: 1; } section > * + * { margin-top: 8px; } section fieldset { margin-bottom: 0; }
+  textarea { width: 100%; font-size: 14px; resize: vertical; } #mo, #heard { font-family: "Courier New", monospace; font-weight: bold; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; } .two label { display: block; margin-bottom: 3px; }
+  #snd { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-bottom: 8px; } #snd span { display: inline-flex; align-items: center; gap: 6px; } #snd input { width: 110px; } #snd b { min-width: 42px; }
+  .well { background: #fff; padding: 8px; box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a; }
+  #tape { display: flex; flex-wrap: wrap; gap: 4px; max-height: 190px; overflow-y: auto; align-content: flex-start; min-height: 60px; } #tape span { display: inline-flex; flex-direction: column; align-items: center; padding: 2px 6px; border: 1px solid #c0c0c0; min-width: 26px; } #tape span b { font-size: 15px; } #tape span.sp { border: 0; min-width: 14px; } #tape span.now { background: #000080; color: #fff; border-color: #000080; } #tape span.now svg rect { fill: #ffd84a; }
+  svg.code { height: 7px; display: block; margin-top: 3px; } svg.code rect { fill: #000; }
+  .lamp { width: 34px; height: 34px; border-radius: 50%; background: #3a2f12; border: 3px solid #808080; flex: none; box-shadow: inset -2px -2px 4px #0008; } .lamp.on { background: #ffe45a; box-shadow: 0 0 16px 4px #ffd84a; }
+  #flash { position: fixed; inset: 0; z-index: 50; background: #000; color: #444; display: flex; align-items: flex-end; justify-content: center; padding: 20px; } #flash.on { background: #fff; }
+  #keyrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .key { height: 92px; font-size: 15px; touch-action: none; user-select: none; -webkit-user-select: none; } .key small { font-weight: normal; font-size: 11px; } .key.down { box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080; background: #ffe45a; } #keyrow.one { grid-template-columns: 1fr; } #keyrow.one #kR { display: none; }
+  #strip, #wave { width: 100%; display: block; background: #001400; box-shadow: inset -1px -1px #fff, inset 1px 1px #808080; } #strip { height: 54px; } #wave { height: 150px; touch-action: pan-y; cursor: grab; }
+  #now { font: bold 30px/1 "Courier New", monospace; min-height: 34px; display: flex; gap: 14px; align-items: center; } #now span { color: #000080; }
+  #sent, #dtext { font-size: 17px; min-height: 52px; max-height: 190px; overflow-y: auto; overflow-wrap: anywhere; user-select: text; } 
+  #tree { width: 100%; max-width: 760px; margin: 0 auto; display: block; } #tree line { stroke: #b0b0b0; stroke-width: 2; } #tree line.d { stroke-dasharray: 2 4; stroke-linecap: round; stroke-width: 3; } #tree circle { fill: #fff; stroke: #000; } #tree text { font: bold 13px Arial, sans-serif; text-anchor: middle; dominant-baseline: central; } #tree g { cursor: pointer; } #tree g.hit circle { fill: #ffe45a; } #tree g.end circle { fill: #000080; } #tree g.end text { fill: #fff; } #tree line.hit { stroke: #c00000; }
+  #quiz { text-align: center; padding: 14px 8px; min-height: 148px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; } #quiz .ask { font: bold 54px/1 Arial, sans-serif; } #quiz .hint { font-size: 14px; } #quiz.ok { background: #dff5df; } #quiz.no { background: #ffe3e0; } #quiz input { width: 220px; text-align: center; font-size: 18px; height: 30px; text-transform: uppercase; }
+  #pad { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; } #pad button { min-width: 38px; height: 40px; font: bold 16px Arial, sans-serif; position: relative; padding: 0 4px 5px; } #pad button i { position: absolute; left: 4px; right: 4px; bottom: 4px; height: 4px; background: #c0c0c0; box-shadow: inset 1px 1px #808080; } #pad button i u { display: block; height: 100%; background: #008a17; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; } .cards button { height: 46px; display: flex; align-items: center; gap: 8px; text-align: left; padding: 0 8px; } .cards b { font: bold 17px Arial, sans-serif; min-width: 20px; } .cards .w { min-width: 0; } .cards.wide { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); } .cards button.now { background: #ffe45a; }
+  .grid-t td { padding: 2px 8px; } 
+  @media (max-width: 640px) { .two { grid-template-columns: minmax(0, 1fr); } .key { height: 118px; } #snd input { width: 84px; } menu[role=tablist] > li > a { padding: 6px; } }
+</style>
+</head><body>
+<menu role="tablist" id="tabs"><li role="tab" aria-selected="true"><a href="#tr">Traduzir</a></li><li role="tab"><a href="#ch">Chave</a></li><li role="tab"><a href="#le">Treinar</a></li><li role="tab"><a href="#de">Decodificar som</a></li><li role="tab"><a href="#ta">Tabela</a></li></menu>
+<div class="window panel" role="tabpanel"><div class="window-body">
+  <div id="snd">
+    <span><label for="wpm" title="Palavras por minuto. Iniciante: 5 a 10. Conversa de radioamador: 18 a 25.">Velocidade:</label><input type="range" id="wpm" min="4" max="40"><b id="wpmV"></b></span>
+    <span><label for="gap" title="Mantém as letras rápidas e aumenta só o silêncio entre elas (método Farnsworth). Ótimo para aprender.">Pausa extra:</label><input type="range" id="gap" min="0" max="5"><b id="gapV"></b></span>
+    <span><label for="tone">Tom:</label><input type="range" id="tone" min="300" max="1200" step="10"><b id="toneV"></b></span>
+    <span><label for="vol">Volume:</label><input type="range" id="vol" min="0" max="100"></span>
+  </div>
+
+  <section id="tr">
+    <div class="two">
+      <div><label for="tx">Texto</label><textarea id="tx" rows="5" placeholder="Escreva aqui…" spellcheck="false"></textarea></div>
+      <div><label for="mo">Morse</label><textarea id="mo" rows="5" placeholder="… ou cole Morse aqui:  ... --- ..." spellcheck="false"></textarea></div>
+    </div>
+    <p id="note" class="muted" hidden></p>
+    <div class="row"><button id="play" class="default">▶ Tocar</button><input type="checkbox" id="loop"><label for="loop">Repetir</label><div class="lamp" id="lamp"></div><span style="flex:1"></span>
+      <button id="copyM">Copiar Morse</button><button id="wav">Baixar som (.wav)</button><button id="flashB">Piscar a tela</button></div>
+    <div id="tape" class="well" aria-label="Letra por letra"></div>
+    <p class="muted"><span id="dur"></span> Sinais de operação vão entre &lt; &gt;, como &lt;SOS&gt; ou &lt;SK&gt;. Acentos saem sem o acento, como se faz no rádio.</p>
+  </section>
+
+  <section id="ch" hidden>
+    <div class="row"><select id="kmode" aria-label="Tipo de chave"><option value="one">Chave simples (um botão)</option><option value="two">Duas teclas (ponto e traço automáticos)</option></select><input type="checkbox" id="adapt"><label for="adapt" title="O programa aprende o seu ritmo enquanto você bate">Acompanhar minha velocidade</label><span class="muted" id="khelp"></span></div>
+    <div id="keyrow" class="one"><button class="key" id="kL"></button><button class="key" id="kR"></button></div>
+    <canvas id="strip"></canvas>
+    <div id="now"></div>
+    <div class="well" id="sent" aria-live="polite"></div>
+    <div class="row"><button id="kBack">Apagar última</button><button id="kClear">Limpar</button><button id="kCopy">Copiar texto</button><span style="flex:1"></span><span class="muted" id="kspeed"></span></div>
+    <fieldset><legend>Árvore do Morse: cada ponto desce para a esquerda, cada traço para a direita</legend><svg id="tree" viewBox="0 0 760 214" role="img" aria-label="Árvore do código Morse"></svg></fieldset>
+  </section>
+
+  <section id="le" hidden>
+    <div class="row"><select id="tmode" aria-label="Exercício"><option value="ear">Ouvir e dizer a letra</option><option value="key">Ver a letra e bater na chave</option><option value="word">Ouvir palavras inteiras</option></select>
+      <label for="order">Ordem:</label><select id="order"><option value="koch">Método Koch (ritmo)</option><option value="pt">Mais usadas em português</option></select>
+      <span><button id="lm" aria-label="Menos letras">−</button> <b id="lesson"></b> <button id="lp" aria-label="Mais letras">+</button></span></div>
+    <div class="well" id="quiz"></div>
+    <div class="row" style="justify-content:center"><button id="tgo" class="default">▶ Começar</button><button id="trep" disabled>Ouvir de novo (espaço)</button><button id="tskip" disabled>Não sei</button></div>
+    <div id="tkey" hidden><button class="key" id="kT" style="width:100%">Bata aqui<br><small>ou segure a barra de espaço</small></button></div>
+    <div id="pad"></div>
+    <p class="row"><span id="tstat" style="flex:1"></span><button id="treset">Zerar progresso</button></p>
+    <p class="muted">A barrinha mostra seu acerto em cada letra. As que você mais erra aparecem mais. Passou de 90%? Acrescente letras no +.</p>
+  </section>
+
+  <section id="de" hidden>
+    <label class="dropzone" id="drop"><b>Arraste uma gravação aqui</b><span>ou clique para escolher (WAV, MP3, M4A, OGG, vídeo…)</span><input type="file" id="file" accept="audio/*,video/*" hidden></label>
+    <div class="row"><button id="mic">🎤 Ouvir pelo microfone</button><label id="recL" hidden style="display:inline-block"><input type="file" id="rec" accept="audio/*" capture hidden><button id="recB" type="button">🎤 Gravar com o celular</button></label><button id="demo">Testar com um exemplo cheio de chiado</button><span id="dmsg" style="flex:1"></span></div>
+    <div id="dres" hidden>
+      <div class="well" id="dtext"></div>
+      <div class="row" style="margin-top:8px"><button id="dcopy">Copiar texto</button><button id="dtx">Levar para Traduzir</button><audio id="dplay" controls style="height:32px;max-width:100%"></audio><span style="flex:1"></span><span id="dinfo" class="muted"></span></div>
+      <canvas id="wave" style="margin-top:8px"></canvas>
+      <div class="row" style="margin-top:6px"><span class="muted">Arraste o gráfico para andar no tempo.</span><span style="flex:1"></span><input type="checkbox" id="dman"><label for="dman" title="Use quando houver mais de um apito na gravação">Escolher o tom:</label><input type="number" id="dfreq" min="200" max="3000" step="10" value="700" style="width:64px" disabled> Hz</div>
+    </div>
+    <p class="muted">Dica: grave um trecho de CW no <b>Rádio SDR</b> da Toolbox (modo USB ou LSB, para ouvir o apito) e abra o WAV aqui.</p>
+  </section>
+
+  <section id="ta" hidden><p>Clique para ouvir.</p><div id="tab"></div></section>
+</div></div>
+<div id="flash" hidden>Toque para parar</div>
+<script type="module" src="app.js"></script>
+</body></html>

@@ -1,0 +1,7 @@
+{
+  "title": "DitDah — código Morse",
+  "description": "Traduza texto em Morse e vice-versa, bata na chave telegráfica, treine de ouvido e decodifique Morse de gravações ou do microfone, mesmo com chiado. Funciona sem internet.",
+  "icon": "📟",
+  "order": 7,
+  "category": "Rádio (RTL-SDR)"
+}

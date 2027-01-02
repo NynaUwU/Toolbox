@@ -13,6 +13,7 @@ Central pessoal de ferramentas que roda **só no seu computador** (http://localh
 | ✈️ Rádio (FM, aviação…) | FM, aviação AM, marítimo, radioamador, PMR, favoritos; ADS-B 1090 MHz com mapa | — |
 | 📺 TV analógica | Imagem P&B de 525/625 linhas, canais VHF/UHF, foto e vídeo (WebM) | — |
 | 🕰️ Relógios globais | Hora exata via NTP (NTP.br, pool…), cidades, desvio dos relógios; WWV/CHU/BPM por rádio | — |
+| 📟 DitDah | Código Morse: traduz texto ↔ Morse (com som, luz e WAV), chave telegráfica simples ou de duas teclas com árvore do código, treino (Koch ou letras do português) e decodificador de gravações e microfone que aguenta chiado e sinal oscilando | offline |
 | 🎨 Editor de imagens | Recorte (com proporções), pincel com 6 pontas (redonda, suave, quadrada, caligrafia, marca-texto, spray) e opacidade, borracha, conta-gotas, borrar/pixelar (pincel ou área), retângulos e círculos (vazados ou cheios), imagem por cima (mover/redimensionar/opacidade), girar, espelhar, redimensionar, desfazer | navegador |
 | 🎬 Editor de vídeo | Linha do tempo com trechos (manter ou remover), recorte de área (16:9, 9:16, 1:1…), girar, reduzir, tirar áudio, salvar quadro como imagem; exporta MP4, WEBM, GIF ou MP3 | ffmpeg |
 | 📼 YouTube Downloader | Vários links (um por linha) em fila; playlists abrem uma janela para escolher os vídeos → MP3, M4A, WAV, MP4, WEBM | yt-dlp + ffmpeg |
